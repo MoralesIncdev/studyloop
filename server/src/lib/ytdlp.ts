@@ -142,7 +142,7 @@ export function __setResolveYoutubeForTests(fn: ((url: string) => Promise<Youtub
 }
 
 /**
- * Resolves title + auto-captions for a YouTube URL via yt-dlp, without
+ * Resolves title + manual or automatic captions for a YouTube URL via yt-dlp, without
  * downloading video. If yt-dlp isn't installed, this does NOT throw/block —
  * it falls back to a locally-extracted videoId with `ytdlpMissing: true` so
  * project creation can proceed without captions/title.
@@ -173,6 +173,7 @@ export async function resolveYoutube(url: string, options: { captionsOnly?: bool
   try {
     const subsResult = await run([
       "--skip-download",
+      "--write-subs",
       "--write-auto-sub",
       "--sub-lang",
       "en",

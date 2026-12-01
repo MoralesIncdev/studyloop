@@ -187,6 +187,16 @@ describe("nursing glossary + mergeGlossaryDefaults precedence", () => {
     expect(merged["metro pro law"]).toEqual({ correct: "metoprolol", source: "glossary", createdAt: expect.any(String) });
   });
 
+  it.each(["AC", "ac", "ay see"])("preserves ambiguous %s in a ventilation transcript by default", (abbreviation) => {
+    // Synthetic regression for source quotes changed by an ambiguous default expansion.
+    const segments = [{ start: 12, end: 15, text: `The ventilator mode is ${abbreviation}.` }];
+    const terms = flattenTermsFile(mergeGlossaryDefaults({}, "clinical"));
+    const corrected = applyTermsToSegments(segments, terms);
+
+    expect(corrected.segments).toEqual(segments);
+    expect(corrected.hits).toEqual([]);
+  });
+
   it("a user entry for the same garbled key overrides the glossary default", () => {
     const userTerms: TermsFile = {
       "metro pro law": { correct: "USER OVERRIDE", source: "user", createdAt: "2026-02-02T00:00:00Z" },
@@ -233,6 +243,22 @@ describe("loadEffectiveTerms (project terms.json + glossary merge)", () => {
     const effective = await loadEffectiveTerms(dataDir, projectId, "clinical");
     expect(effective["metro pro law"].correct).toBe("USER OVERRIDE");
     expect(Object.keys(effective).length).toBeGreaterThan(150);
+  });
+
+  it("still applies an explicit project correction for ambiguous ac and ay see", async () => {
+    await writeTerms(dataDir, projectId, {
+      ac: { correct: "before meals", source: "user", createdAt: "2026-01-01T00:00:00Z" },
+      "ay see": { correct: "before meals", source: "user", createdAt: "2026-01-01T00:00:00Z" },
+    });
+    const effective = await loadEffectiveTerms(dataDir, projectId, "clinical");
+    const segments = [{ start: 12, end: 15, text: "The chosen expansion for AC and ay see is project-specific." }];
+    const corrected = applyTermsToSegments(segments, flattenTermsFile(effective));
+
+    expect(corrected.segments).toEqual([
+      { start: 12, end: 15, text: "The chosen expansion for BEFORE MEALS and before meals is project-specific." },
+    ]);
+    expect(effective.ac.source).toBe("user");
+    expect(effective["ay see"].source).toBe("user");
   });
 });
 

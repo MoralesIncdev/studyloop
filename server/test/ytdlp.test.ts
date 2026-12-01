@@ -62,7 +62,8 @@ const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(callsPath)}, JSON.stringify(args) + "\\n");
 if (args.includes("--print")) {
   process.stdout.write("Test lecture\\n");
-} else {
+} else if (args.includes("--write-subs")) {
+  // Emulate a video with manual English captions and no automatic track.
   const output = args[args.indexOf("-o") + 1].replace("%(id)s", "aBcDeFgHiJk").replace("%(ext)s", "en.vtt");
   fs.writeFileSync(output, "WEBVTT\\n\\n00:00.000 --> 00:02.000\\nRecovered captions\\n");
 }
@@ -77,7 +78,7 @@ if (args.includes("--print")) {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it("fetches captions with one process and cleans its temporary output", async () => {
+  it("fetches a manual-only English track with one process and cleans its temporary output", async () => {
     const result = await resolveYoutube("https://www.youtube.com/watch?v=aBcDeFgHiJk", { captionsOnly: true });
     expect(result.captions).toEqual([{ start: 0, end: 2, text: "Recovered captions" }]);
     const calls: string[][] = (await fs.readFile(callsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
