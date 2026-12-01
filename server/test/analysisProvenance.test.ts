@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import { chunkTranscript, LLMAnalysisClient, PearlSchema, runAnalysisJobV3, type TranscriptChunk } from "../src/lib/analysis.js";
+import { createPearlCandidates, groundPearls, materializePearlSelection, type SelectablePearl } from "../src/lib/analysisProvenance.js";
+import type { StructuredLLMCaller, StructuredLLMRequest } from "../src/lib/providers.js";
+import { ShareBundleSchema } from "../src/lib/shareBundle.js";
+
+const source = [
+  { start: 3.25, end: 8, text: "Rest only if the surface is wet; do not heat it." },
+  { start: 77.125, end: 82, text: "Rest only if the surface is wet; do not heat it." },
+];
+const wirePearl = {
+  segmentId: 1, quote: "Rest only if the surface is wet; do not heat it.",
+  label: "Rest only when wet", insight: "Rest only if the surface is wet; do not heat it.",
+  importance: 2 as const, unitLabel: "Wet surface", enrichment: false,
+};
+const note: SelectablePearl = {
+  t: 77.125, label: wirePearl.label, insight: wirePearl.insight, importance: 2,
+  unitLabel: "wet-surface-unit", enrichment: false,
+  sourceAnchor: { segmentId: 1, quote: wirePearl.quote },
+};
+
+function clientReturning(response: unknown) {
+  const requests: StructuredLLMRequest[] = [];
+  const caller: StructuredLLMCaller = { call: async request => {
+    requests.push(request);
+    return { kind: "ok", text: JSON.stringify(response) };
+  } };
+  return { client: new LLMAnalysisClient(caller), requests };
+}
+
+describe("native pearl source references", () => {
+  it("binds a repeated quotation to the cited occurrence's exact start, not the earliest occurrence", async () => {
+    const chunk = chunkTranscript(source)[0];
+    const { client, requests } = clientReturning({ pearls: [wirePearl], units: [], edges: [] });
+    const result = await client.runChunkV3(chunk, "generic", "test-model");
+    expect(result).toEqual({ kind: "ok", data: { pearls: [{ ...note, unitLabel: "Wet surface" }], units: [], edges: [] } });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].userPrompt).toContain("[segmentId=1; t=77.125s]");
+    // Two source occurrences, each once; no second copy of chunk.text.
+    expect(requests[0].userPrompt.split(source[0].text)).toHaveLength(3);
+    expect(requests[0].jsonSchema).toMatchObject({ properties: { pearls: { items: {
+      required: expect.arrayContaining(["segmentId", "quote"]),
+    } } } });
+  });
+
+  it("keeps global segment IDs stable across overlapping chunk windows and preserves the legacy text", () => {
+    const segments = [
+      { start: 65, end: 70, text: "First statement." },
+      { start: 425.875, end: 430, text: "Repeated window statement." },
+      { start: 485, end: 490, text: "Last statement." },
+    ];
+    const chunks = chunkTranscript(segments);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0].text).toContain("[1:05] First statement.");
+    expect(chunks[0].sourceSegments?.find(s => s.segmentId === 1)).toEqual({ segmentId: 1, ...segments[1] });
+    expect(chunks[1].sourceSegments?.[0]).toEqual({ segmentId: 1, ...segments[1] });
+  });
+
+  it.each([
+    { segmentId: 7, quote: wirePearl.quote },
+    { segmentId: 1, quote: "Always heat the surface." },
+    { segmentId: 1, quote: "Rest only...do not heat it." },
+    { segmentId: 1, quote: " " },
+  ])("fails closed on invalid source evidence %j", async evidence => {
+    const { client } = clientReturning({ pearls: [{ ...wirePearl, ...evidence }], units: [], edges: [] });
+    const result = await client.runChunkV3(chunkTranscript(source)[0], "generic", "test-model");
+    expect(result).toMatchObject({ kind: "skipped", reason: "invalid_evidence" });
+  });
+
+  it("does not borrow a quotation from a different segment", () => {
+    expect(() => groundPearls([{ ...wirePearl, segmentId: 0 }], [
+      { segmentId: 0, start: 3, end: 8, text: "A different condition applies here." },
+      { segmentId: 1, ...source[1] },
+    ])).toThrow("not verbatim");
+  });
+
+  it.each([
+    { t: 77.125 },
+    { segmentId: undefined },
+    { quote: undefined },
+  ])("rejects native wire pearls with fabricated time or missing required provenance %j", async changes => {
+    const { client } = clientReturning({ pearls: [{ ...wirePearl, ...changes }], units: [], edges: [] });
+    expect(await client.runChunkV3(chunkTranscript(source)[0], "generic", "test-model"))
+      .toMatchObject({ kind: "skipped", reason: "parse_error" });
+  });
+
+  it("permits empty pearls on a legacy manual chunk but never silently accepts unbound provenance", async () => {
+    const chunk: TranscriptChunk = { index: 0, startSec: 0, endSec: 90, text: "[0:03] " + source[0].text };
+    expect(await clientReturning({ pearls: [], units: [], edges: [] }).client.runChunkV3(chunk, "generic", "test-model"))
+      .toMatchObject({ kind: "ok" });
+    expect(await clientReturning({ pearls: [wirePearl], units: [], edges: [] }).client.runChunkV3(chunk, "generic", "test-model"))
+      .toMatchObject({ kind: "skipped", reason: "invalid_evidence" });
+  });
+});
+
+describe("immutable reference-only pearl synthesis", () => {
+  it("retains different conditions, times, source occurrences, and linked units despite identical labels", () => {
+    const variants: SelectablePearl[] = [note,
+      { ...note, insight: "When dry, do not rest the surface." },
+      { ...note, t: 3.25 },
+      { ...note, sourceAnchor: { ...note.sourceAnchor!, segmentId: 0 } },
+      { ...note, unitLabel: "different-context-unit" },
+    ];
+    expect(createPearlCandidates(variants)).toHaveLength(variants.length);
+  });
+
+  it("collapses only an exact same-context duplicate, preserves enrichment, and never mutates input", () => {
+    const original = Object.freeze({ ...note, sourceAnchor: Object.freeze({ ...note.sourceAnchor! }) });
+    const candidates = createPearlCandidates([original, { ...note, importance: 3, enrichment: true }]);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].pearl).toEqual({ ...note, importance: 3, enrichment: true });
+    expect(original).toEqual(note);
+  });
+
+  it("only changes ranking and renders themes from exact original text, preserving conditions and negation", async () => {
+    const second: SelectablePearl = { ...note, t: 90, label: "Heat may be omitted", insight: "Heat may be omitted only for this sample.", sourceAnchor: { segmentId: 8, quote: "Heat may be omitted only for this sample." } };
+    const original = JSON.stringify([note, second]);
+    const { client } = clientReturning({
+      selections: [{ id: "pearl-1", importance: 1 }, { id: "pearl-0", importance: 3 }],
+      themes: [{ titleId: "pearl-0", pearlIds: ["pearl-0", "pearl-1"] }],
+    });
+    expect(await client.runMergeV3([note, second], "test-model")).toEqual({ kind: "ok", data: {
+      pearls: [{ ...second, importance: 1 }, { ...note, importance: 3 }],
+      themes: [{ title: note.label, body: `${note.insight}\n\n${second.insight}` }],
+    } });
+    expect(JSON.stringify([note, second])).toBe(original);
+  });
+
+  it.each([
+    { selections: [] },
+    { selections: [{ id: "unknown", importance: 2 }] },
+    { selections: [{ id: "pearl-0", importance: 2 }, { id: "pearl-0", importance: 3 }] },
+  ])("rejects omitted, unknown, or duplicate selection IDs %j", async ({ selections }) => {
+    const { client } = clientReturning({ selections, themes: [] });
+    expect(await client.runMergeV3([note], "test-model")).toMatchObject({ kind: "skipped", reason: "invalid_evidence" });
+  });
+
+  it("rejects duplicate IDs even when the selection count matches the candidate count", () => {
+    const candidates = createPearlCandidates([note, { ...note, insight: "A distinct condition." }]);
+    expect(() => materializePearlSelection(candidates, [
+      { id: "pearl-0", importance: 2 }, { id: "pearl-0", importance: 2 },
+    ], [])).toThrow("Unknown or duplicate");
+  });
+
+  it.each([
+    { titleId: "missing", pearlIds: ["pearl-0"] },
+    { titleId: "pearl-0", pearlIds: ["missing"] },
+    { titleId: "pearl-0", pearlIds: ["pearl-0", "pearl-0"] },
+  ])("rejects theme references that cannot preserve the declared sources %j", async theme => {
+    const { client } = clientReturning({ selections: [{ id: "pearl-0", importance: 2 }], themes: [theme] });
+    expect(await client.runMergeV3([note], "test-model")).toMatchObject({ kind: "skipped", reason: "invalid_evidence" });
+  });
+
+  it.each([
+    { selections: [{ id: "pearl-0", importance: 2, t: 0 }], themes: [] },
+    { selections: [{ id: "pearl-0", importance: 2, insight: "Always heat it." }], themes: [] },
+    { selections: [{ id: "pearl-0", importance: 4 }], themes: [] },
+    { selections: [{ id: "pearl-0", importance: 2 }], themes: [{ titleId: "pearl-0", pearlIds: ["pearl-0"], body: "Always heat it." }] },
+  ])("rejects attempted replacement prose, timestamps, or unbounded ranking", async wire => {
+    expect(await clientReturning(wire).client.runMergeV3([note], "test-model"))
+      .toMatchObject({ kind: "skipped", reason: "parse_error" });
+  });
+
+  it("accepts no notes and no themes without inventing a summary", async () => {
+    expect(await clientReturning({ selections: [], themes: [] }).client.runMergeV3([], "test-model"))
+      .toEqual({ kind: "ok", data: { pearls: [], themes: [] } });
+  });
+});
+
+describe("persisted pearl compatibility", () => {
+  it("preserves exact pearl provenance through the full native pipeline even when its unit has an earlier anchor", async () => {
+    const responses = [
+      { domain: "generic", noneFit: false, subject: "" },
+      { pearls: [wirePearl], units: [{
+        type: "BOUNDARY", label: "Wet surface", summary: wirePearl.insight, body: wirePearl.insight,
+        anchors: [{ t: source[0].start, quote: wirePearl.quote }], confidence: 1,
+        overlay: {}, threshold: false, members: [], evidence: "transcript", enrichment: false,
+      }], edges: [] },
+      { selections: [{ id: "pearl-0", importance: 3 }], themes: [{ titleId: "pearl-0", pearlIds: ["pearl-0"] }] },
+    ];
+    let calls = 0;
+    const caller: StructuredLLMCaller = { call: async () => ({ kind: "ok", text: JSON.stringify(responses[calls++]) }) };
+    const analysis = await runAnalysisJobV3({ segments: source, model: "test-model", client: new LLMAnalysisClient(caller) });
+    expect(calls).toBe(3);
+    expect(analysis.units?.[0].anchors[0].t).toBe(3.25);
+    expect(analysis.pearls[0]).toMatchObject({
+      t: 77.125, insight: wirePearl.insight, importance: 3,
+      sourceAnchor: { segmentId: 1, quote: wirePearl.quote },
+      unitId: analysis.units?.[0].id,
+    });
+    expect(analysis.themes).toEqual([{ title: wirePearl.label, body: wirePearl.insight }]);
+  });
+
+  it("reads legacy pearls and preserves new provenance through the share schema", () => {
+    const legacy = { t: 3, label: "Old label", insight: "Old insight", importance: 2 };
+    expect(PearlSchema.parse(legacy)).toEqual(legacy);
+    const bundle = ShareBundleSchema.parse({
+      version: 1, createdAt: "2026-01-01T00:00:00Z", shareHandle: "tester",
+      source: { type: "local", filename: "synthetic.mp4" }, title: "Synthetic example", notes: "",
+      bubbles: [], pearls: [note], concepts: [], themes: [],
+    });
+    expect(bundle.pearls[0].sourceAnchor).toEqual(note.sourceAnchor);
+    expect(bundle.pearls[0].t).toBe(note.t);
+  });
+});

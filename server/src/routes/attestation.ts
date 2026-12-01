@@ -51,7 +51,10 @@ export async function attestationRoutes(app: FastifyInstance): Promise<void> {
 
       const state = await readAttestations(dataDir, params.data.id);
       const isNewUnitId = !(params.data.unitId in state);
-      if (!canAddAttestationEntry(Object.keys(state).length, isNewUnitId)) return CAP_EXCEEDED;
+      // Retired analysis identities retain learner takes, but do not consume
+      // capacity for claims in the current analysis. Never delete that history.
+      const currentSize = Object.keys(state).filter((unitId) => validUnitIds.has(unitId)).length;
+      if (!canAddAttestationEntry(currentSize, isNewUnitId)) return CAP_EXCEEDED;
 
       const existing = state[params.data.unitId];
       const next = {

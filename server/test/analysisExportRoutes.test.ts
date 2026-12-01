@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await app.close(); });
 
-async function seed(completeness: Analysis["completeness"]): Promise<string> {
+async function seed(completeness: Analysis["completeness"], sourceAnchor?: Analysis["pearls"][number]["sourceAnchor"]): Promise<string> {
   const projectDir = path.join(dataRoot, "projects", PROJECT_ID);
   await fs.mkdir(projectDir, { recursive: true });
   await fs.writeFile(path.join(projectDir, "project.json"), JSON.stringify({
@@ -57,7 +57,7 @@ async function seed(completeness: Analysis["completeness"]): Promise<string> {
     version: 3, source: "model", model: "synthetic-test", generatedAt: "2026-12-01T00:00:00Z", domain: "generic",
     units: [{ id: "u1", type: "CLAIM", label: "Available unit", summary: "An available summary.", body: "An available body.",
       confidence: 0.8, threshold: false, anchors: [{ t: 5, quote: "Synthetic evidence." }] }],
-    pearls: [{ t: 5, label: "Available pearl", insight: "An available insight.", importance: 2, unitId: "u1" }],
+    pearls: [{ t: 5, label: "Available pearl", insight: "An available insight.", importance: 2, unitId: "u1", sourceAnchor }],
     concepts: [], edges: [], themes: [], completeness,
   };
   await fs.writeFile(path.join(projectDir, "analysis.json"), JSON.stringify(analysis));
@@ -66,6 +66,26 @@ async function seed(completeness: Analysis["completeness"]): Promise<string> {
 }
 
 describe("analysis completeness in exported artifacts", () => {
+  it("preserves optional pearl provenance through share export, import, and overlay listing", async () => {
+    const sourceAnchor = { segmentId: 2, quote: "Synthetic evidence." };
+    const projectDir = await seed(undefined, sourceAnchor);
+    const analysisPath = path.join(projectDir, "analysis.json");
+    const original = await fs.readFile(analysisPath, "utf8");
+    const expectedPearls = (JSON.parse(original) as Analysis).pearls;
+    const exported = await app.inject({ method: "POST", url: `/api/projects/${PROJECT_ID}/export-analysis` });
+    expect(exported.statusCode).toBe(200);
+    const body = exported.json<{ path: string; bundle: { pearls: Analysis["pearls"] } }>();
+    expect(body.bundle.pearls).toEqual(expectedPearls);
+    expect(JSON.parse(await fs.readFile(body.path, "utf8")).pearls).toEqual(expectedPearls);
+    const imported = await app.inject({ method: "POST", url: `/api/projects/${PROJECT_ID}/import-analysis`, payload: { path: body.path } });
+    expect(imported.statusCode).toBe(201);
+    expect(imported.json().bundle.pearls).toEqual(expectedPearls);
+    const overlays = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/overlays` });
+    expect(overlays.statusCode).toBe(200);
+    expect(overlays.json().overlays[0].bundle.pearls).toEqual(expectedPearls);
+    expect(await fs.readFile(analysisPath, "utf8")).toBe(original);
+  });
+
   it("carries stored partial metadata into the response and saved compiled document without changing source analysis", async () => {
     const projectDir = await seed(partial);
     const original = await fs.readFile(path.join(projectDir, "analysis.json"), "utf8");

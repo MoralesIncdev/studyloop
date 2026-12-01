@@ -61,12 +61,12 @@ describe("source-fidelity instructions at the LLM boundary", () => {
       unitLabel: "",
       enrichment: false,
     }];
-    const { client, requests } = captureCaller({ pearls: notes, themes: [] });
+    const { client, requests } = captureCaller({ selections: [{ id: "pearl-0", importance: 1 }], themes: [] });
     const result = await client.runMergeV3(notes, "test-model");
 
     expect(result).toMatchObject({ kind: "ok", data: { themes: [] } });
     expect(requests).toHaveLength(1);
-    expect(requests[0].userPrompt).toContain(JSON.stringify(notes));
+    expect(requests[0].userPrompt).toContain(JSON.stringify(notes.map((note, i) => ({ id: `pearl-${i}`, ...note }))));
     expect(requests[0].system).toContain(SYNTHESIS_FIDELITY_PROMPT);
     expect(requests[0].system).not.toContain(EXTRACTION_FIDELITY_PROMPT);
     expect(requests[0].system).not.toMatch(/2[–-]6 overarching themes|now that you can see everything|span the entire video/);
@@ -89,10 +89,10 @@ describe("source-fidelity instructions at the LLM boundary", () => {
       enrichment: true,
     }];
     const original = JSON.stringify(notes);
-    const { client, requests } = captureCaller({ pearls: notes, themes: [] });
+    const { client, requests } = captureCaller({ selections: notes.map((note, i) => ({ id: `pearl-${i}`, importance: note.importance })), themes: [] });
     const result = await client.runMergeV3(notes, "test-model");
 
-    expect(requests[0].userPrompt).toContain(original);
+    expect(requests[0].userPrompt).toContain(JSON.stringify(notes.map((note, i) => ({ id: `pearl-${i}`, ...note }))));
     expect(JSON.stringify(notes)).toBe(original);
     expect(result).toMatchObject({ kind: "ok", data: { pearls: notes, themes: [] } });
     expect(requests[0].system).toContain(SYNTHESIS_FIDELITY_PROMPT);

@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Analysis, AnalysisLLMClientV3 } from "../src/lib/analysis.js";
+import type { Analysis, AnalysisLLMClientV3, ChunkV3Result } from "../src/lib/analysis.js";
 
 // Exercise the production route and job against disposable files. Only the
 // existing model-client injection seam is replaced; no provider call is made.
@@ -24,21 +24,23 @@ const priorAnalysis: Analysis = {
 // Preserve formatting as well as values: a failed rerun must not rewrite it.
 const priorBytes = ` ${JSON.stringify(priorAnalysis, null, 2)}\n\n`;
 
-function client(pearlTime: number, linked: boolean): AnalysisLLMClientV3 {
+function client(pearlTime: number, linked: boolean, alterChunk?: (result: ChunkV3Result) => void): AnalysisLLMClientV3 {
   return {
     runRouter: async () => ({ kind: "ok", data: { domain: "generic" } }),
-    runChunkV3: async () => ({
-      kind: "ok", data: {
-        pearls: [], edges: [],
+    runChunkV3: async () => {
+      const data: ChunkV3Result = {
+        pearls: [{ t: pearlTime, label: "Private synthetic pearl", insight: "Synthetic evidence.", importance: 2, unitLabel: linked ? unitLabel : "" }], edges: [],
         units: [{
           type: "CLAIM", label: unitLabel, summary: "Synthetic evidence.", body: "Synthetic evidence.",
           anchors: [{ t: 999, quote: "Synthetic evidence." }], confidence: 0.9,
         }],
-      },
-    }),
-    runMergeV3: async () => ({
+      };
+      alterChunk?.(data);
+      return { kind: "ok", data };
+    },
+    runMergeV3: async (pearls) => ({
       kind: "ok", data: {
-        pearls: [{ t: pearlTime, label: "Private synthetic pearl", insight: "Synthetic evidence.", importance: 2, unitLabel: linked ? unitLabel : "" }],
+        pearls: [...pearls],
         themes: [],
       },
     }),
@@ -129,5 +131,55 @@ describe("analysis job pearl timestamp guard", () => {
     await rerun("done");
     const saved = JSON.parse(await fs.readFile(analysisPath, "utf8")) as Analysis;
     expect(saved.pearls).toEqual([{ t: 12, label: "Private synthetic pearl", insight: "Synthetic evidence.", importance: 2 }]);
+  });
+});
+
+describe("analysis route evidence gate and saved-analysis retention", () => {
+  const invalidCases: Array<{ name: string; reason: string; alterChunk: (data: ChunkV3Result) => void }> = [
+    {
+      name: "a unit quotation absent from the transcript", reason: "quoteNotFound=1",
+      alterChunk: data => { data.units[0].anchors = [{ t: 10, quote: "An absent synthetic quotation." }]; },
+    },
+    {
+      name: "an edge quotation absent from its source chunk", reason: "edge_quote_not_found=1",
+      alterChunk: data => {
+        data.units.push({ ...data.units[0], label: "Second synthetic teaching" });
+        data.edges.push({ sourceLabel: unitLabel, targetLabel: "Second synthetic teaching", type: "REQUIRES", quote: "An absent synthetic relationship.", confidence: 0.9 });
+      },
+    },
+    {
+      name: "a source anchor whose valid-range timestamp differs from the cited segment start", reason: "invalidSourceAnchors=1",
+      alterChunk: data => { data.pearls[0].sourceAnchor = { segmentId: 0, quote: "Synthetic evidence." }; },
+    },
+    {
+      name: "a source anchor with the wrong quotation", reason: "invalidSourceAnchors=1",
+      alterChunk: data => { data.pearls[0].t = 10; data.pearls[0].sourceAnchor = { segmentId: 0, quote: "An absent synthetic quotation." }; },
+    },
+    {
+      name: "a source anchor referring to an unknown segment", reason: "invalidSourceAnchors=1",
+      alterChunk: data => { data.pearls[0].t = 10; data.pearls[0].sourceAnchor = { segmentId: 7, quote: "Synthetic evidence." }; },
+    },
+  ];
+
+  it.each(invalidCases)("rejects $name and preserves the previous file exactly", async ({ reason, alterChunk }) => {
+    analysisModule.__setAnalysisClientV3ForTests(client(12, false, alterChunk));
+    const status = await rerun("error");
+    expect(status.message).toContain(reason);
+    expect(status.message).not.toMatch(/Synthetic|quotation|relationship/);
+    expect(await fs.readFile(analysisPath, "utf8")).toBe(priorBytes);
+    const response = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/analysis` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(priorAnalysis);
+  });
+
+  it("returns the verified source anchor through saved analysis and the analysis API", async () => {
+    const sourceAnchor = { segmentId: 0, quote: "Synthetic evidence." };
+    analysisModule.__setAnalysisClientV3ForTests(client(10, true, data => { data.pearls[0].sourceAnchor = sourceAnchor; }));
+    await rerun("done");
+    const saved = JSON.parse(await fs.readFile(analysisPath, "utf8")) as Analysis;
+    expect(saved.pearls[0]).toMatchObject({ t: 10, sourceAnchor, unitId: saved.units?.[0].id });
+    const response = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/analysis` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().pearls).toEqual(saved.pearls);
   });
 });
