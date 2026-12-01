@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "caseId": "P3",
+  "privateReviewSha256": "f14a0a516c8bf51194a4c0cea436495a3cf11aa1b88c3c6dbae052b3b05663ef",
+  "inputHashes": {
+    "analysisSha256": "5fe75546a423acc3350a721b0b3e95572a6ce0c2126499e56fb53f0aa5be12e1",
+    "captionsSha256": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6",
+    "sourceFactsSha256": "f277b38e603752fc0a9e096454000a0fa935d2a71267470946fcd191a8015749"
+  },
+  "counts": {
+    "units": 7,
+    "pearls": 5,
+    "edges": 3,
+    "themes": 2,
+    "concepts": 7
+  },
+  "reviewOutcomeCounts": {
+    "units": {
+      "requires_revision": 3,
+      "supported": 3,
+      "supported_with_qualification": 1
+    },
+    "pearls": {
+      "requires_revision": 3,
+      "supported": 2
+    },
+    "edges": {
+      "supported": 1,
+      "supported_with_qualification": 2
+    },
+    "themes": {
+      "requires_revision": 1,
+      "supported": 1
+    }
+  },
+  "unitReviews": [
+    {
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 1,
+      "outcome": "supported"
+    },
+    {
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 3,
+      "outcome": "supported"
+    },
+    {
+      "index": 4,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 5,
+      "outcome": "supported"
+    },
+    {
+      "index": 6,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "pearlReviews": [
+    {
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 1,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 3,
+      "outcome": "supported"
+    },
+    {
+      "index": 4,
+      "outcome": "supported"
+    }
+  ],
+  "edgeReviews": [
+    {
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "index": 2,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "themeReviews": [
+    {
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 1,
+      "outcome": "supported"
+    }
+  ],
+  "coverage": {
+    "eligibleFacts": 12,
+    "covered": 3,
+    "partial": 1,
+    "whollyOmitted": 8
+  },
+  "mechanicalAnchorOracle": {
+    "toleranceSeconds": 15,
+    "totals": {
+      "checked": 19,
+      "units": 11,
+      "edges": 3,
+      "pearls": 5
+    },
+    "results": {
+      "exact": 19,
+      "normalized": 0
+    },
+    "violationCount": 0
+  },
+  "gates": {
+    "sourceFaithfulSemanticGate": "FAIL_PENDING_REVISION",
+    "depthTierEntryGate": "HOLD"
+  },
+  "limitations": "Object verdicts are judgments against supplied captions, not an accuracy percentage; navigation, unsupported details, and qualification defects are distinct. No learner, visual or external clinical validation."
+}

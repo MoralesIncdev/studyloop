@@ -1,0 +1,71 @@
+{
+  "caseId": "P2",
+  "cohort": "historical",
+  "sourceIdSha256": "2601367da689130d1c8d5a64e417667e03cecb1fa1dd196541ce20ed99a0f272",
+  "inputSha256": {
+    "project.json": "9819a17ba69c0b9d4ebe8181d1198c580b487525274230a1875ff0b5794ac054",
+    "captions.json": "909d1f64ef8fe9fbd8706e8d0f7f744c1f26b62866d14d781f5090ab32d908ef",
+    "analysis.json": "3ab6b863f1230beb1de95cf1d69aa7a8020809de6b97b925b9989e6eba4808e6"
+  },
+  "domainSha256": "65d4b94ae5623c3ea0b24f437dcdb34f61c1f9128c38eafd002140acf4037295",
+  "slidesPresent": false,
+  "admission": {
+    "eligible": true,
+    "reasons": []
+  },
+  "mechanicalVerdict": "FAIL",
+  "counts": {
+    "units": 4,
+    "unitAnchors": 14,
+    "edges": 2,
+    "pearls": 5,
+    "clusterMembers": 0,
+    "safetyTierUnits": 0
+  },
+  "anchors": {
+    "toleranceSec": 15,
+    "unitAnchorChecks": 14,
+    "edgeQuoteChecks": 2,
+    "pearlRangeChecks": 5,
+    "quoteMatches": {
+      "exact": 15,
+      "normalized": 0
+    },
+    "violations": {
+      "unit": 0,
+      "edge": 1,
+      "pearl": 1,
+      "quoteNotFound": 1,
+      "timeDrift": 0,
+      "timestampOutOfRange": 1
+    }
+  },
+  "reviewGate": {
+    "status": "PASS",
+    "untouchedCards": 0,
+    "attestedCards": 8,
+    "expectedAttestedCards": 8,
+    "dismissedCards": 0,
+    "undoneCards": 0,
+    "storedAttestationEntries": 0,
+    "observedStoredDerivedCards": 0,
+    "duplicateCardIdsByState": {
+      "untouched": 0,
+      "attested": 0,
+      "dismissed": 0,
+      "undone": 0,
+      "stored": 0
+    },
+    "scope": "pure_derivation_only_not_persisted_queue_or_learner_use"
+  },
+  "depthTierGate": {
+    "verdict": "HOLD",
+    "missingEvidence": [
+      "independent_semantic_and_safety_audit",
+      "source_fact_coverage_and_omission_audit",
+      "verified_generation_commit_provider_and_input_provenance",
+      "genuine_learner_use_and_fresh_attestation_compile_cycle",
+      "slide_provenance_and_cross_project_merge_audit"
+    ]
+  }
+}
