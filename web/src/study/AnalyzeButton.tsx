@@ -7,6 +7,7 @@
 // row) + chrome button go live").
 import { useStudyLoopStore } from "../state/store";
 import { Icon } from "../components/icons";
+import { partialAnalysisDetails } from "../lib/analysisStatus";
 import styles from "./AnalyzeButton.module.css";
 
 export function AnalyzeButton(): JSX.Element {
@@ -53,7 +54,7 @@ export function AnalyzeButton(): JSX.Element {
       )}
       {analysis?.completeness?.status === "partial" && (
         <p className={styles.statusNote} role="status">
-          Partial analysis: {analysis.completeness.successfulChunks} of {analysis.completeness.plannedChunks} sections processed.
+          Partial analysis: {partialAnalysisDetails(analysis.completeness)}
           {" "}Some topics may be missing. Re-analyze to try again.
         </p>
       )}

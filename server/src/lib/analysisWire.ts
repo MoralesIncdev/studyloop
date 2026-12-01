@@ -33,7 +33,7 @@ export function buildLensChunkJsonSchema(
 }
 
 export type AnalysisResponseStage = "router" | "chunk" | "merge";
-export type AnalysisResponseFailureKind = "json_syntax" | "schema_validation";
+export type AnalysisResponseFailureKind = "json_syntax" | "schema_validation" | "invalid_evidence";
 
 /** A character count here, like String.length, means UTF-16 code units. */
 export const MAX_FAILED_RESPONSE_CHARS = 64 * 1024;
@@ -73,7 +73,7 @@ function boundedPrefix(text: string): string {
 }
 
 /**
- * Opt-in capture for a response the analysis parser has already rejected.
+ * Opt-in capture after the response or one of its items failed validation.
  * There is no filesystem, network, or logging behavior here. The caller owns
  * its private sink and must invoke this only for failed validation. Credentials,
  * prompts, reasoning, raw errors, and the schema itself are never forwarded.

@@ -1,9 +1,8 @@
 // Phase 8 "Document mode" (design/EXECUTION-PLAN-post-review-v1.md): pure
 // ordering/grouping logic for the document surface's unit list (see
-// study/DocumentView.tsx) — plain transcript (first-anchor-time) order, a
-// deliberately different axis from lib/studyPath.ts's topoSortUnits (which
-// reorders by REQUIRES/PROCEDURE_STEP prerequisite edges for the Study Path
-// rail). Document mode is meant to read like the transcript itself, so it
+// study/DocumentView.tsx) — plain transcript (first-anchor-time) order, also
+// used by the learner's Study Path. Model-proposed relationships do not
+// establish prerequisites. Document mode reads like the transcript, so it
 // never reorders past what the video actually said (SPEC: "a scrollable,
 // transcript-ordered list of the project's units").
 //

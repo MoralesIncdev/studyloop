@@ -316,6 +316,14 @@ export type AnalysisEdge = z.infer<typeof AnalysisEdgeSchema>;
  * branching in files this build explicitly must not touch. `domain`/`units`/
  * `edges` are the genuinely-new v3-only fields (optional — absent on v2).
  */
+/** Host-owned counts only; never provider text or a repaired item. */
+export const ChunkPearlItemLossSchema = z.object({
+  kind: z.literal("pearl"),
+  reason: z.enum(["schema_validation", "invalid_evidence"]),
+  count: z.number().int().positive(),
+}).strict();
+export type ChunkPearlItemLoss = z.infer<typeof ChunkPearlItemLossSchema>;
+
 export const AnalysisCompletenessSchema = z.object({
   status: z.enum(["complete", "partial"]),
   plannedChunks: z.number().int().positive(),
@@ -326,11 +334,29 @@ export const AnalysisCompletenessSchema = z.object({
     endSec: z.number().finite().nonnegative(),
     reason: z.enum(["refusal", "max_tokens", "parse_error", "invalid_evidence"]),
   })),
+  /** Partly retained chunks still count as successful; losses make the run partial. */
+  itemLosses: z.array(ChunkPearlItemLossSchema.extend({
+    index: z.number().int().nonnegative(),
+    startSec: z.number().finite().nonnegative(),
+    endSec: z.number().finite().nonnegative(),
+  })).optional(),
 }).superRefine((value, ctx) => {
+  const losses = value.itemLosses ?? [];
+  const skipped = new Set(value.skippedChunks.map((chunk) => chunk.index));
+  const lossKeys = new Set(losses.map((loss) => `${loss.index}:${loss.kind}:${loss.reason}`));
+  const windows = new Map<number, { startSec: number; endSec: number }>();
+  let inconsistentWindows = false;
+  for (const loss of losses) {
+    const previous = windows.get(loss.index);
+    if (previous && (previous.startSec !== loss.startSec || previous.endSec !== loss.endSec)) inconsistentWindows = true;
+    windows.set(loss.index, loss);
+  }
   if (value.successfulChunks + value.skippedChunks.length !== value.plannedChunks
-    || (value.status === "partial") !== (value.skippedChunks.length > 0)
-    || new Set(value.skippedChunks.map((chunk) => chunk.index)).size !== value.skippedChunks.length
-    || value.skippedChunks.some((chunk) => chunk.index >= value.plannedChunks || chunk.endSec <= chunk.startSec)) {
+    || (value.status === "partial") !== (value.skippedChunks.length > 0 || losses.length > 0)
+    || skipped.size !== value.skippedChunks.length
+    || value.skippedChunks.some((chunk) => chunk.index >= value.plannedChunks || chunk.endSec <= chunk.startSec)
+    || lossKeys.size !== losses.length || inconsistentWindows
+    || losses.some((loss) => loss.index >= value.plannedChunks || skipped.has(loss.index) || loss.endSec <= loss.startSec)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Inconsistent analysis completeness" });
   }
 });
@@ -346,7 +372,7 @@ export const AnalysisSchema = z.object({
   // before this field existed — those were all real model runs (the fake
   // client didn't exist yet), so "model" is the correct historical default.
   source: AnalysisSourceSchema.default("model"),
-  /** Chunk processing only; absent on legacy results, never a factual-accuracy claim. */
+  /** Chunk processing and discarded items; absent on legacy results, never a factual-accuracy claim. */
   completeness: AnalysisCompletenessSchema.optional(),
   pearls: z.array(PearlSchema),
   concepts: z.array(AnalysisConceptSchema),
@@ -663,7 +689,9 @@ const NativeChunkPearlV3Schema = ChunkPearlV3Schema.omit({ t: true, sourceAnchor
   quote: z.string().min(1),
   enrichment: z.boolean(),
 }).strict();
-const NativeChunkV3ResultSchema = ChunkV3ResultSchema.extend({ pearls: z.array(NativeChunkPearlV3Schema) });
+// Keep the envelope, units and edges atomic. Only pearls are partitioned below,
+// with the same strict native item schema and cited-occurrence check as before.
+const NativeChunkEnvelopeSchema = ChunkV3ResultSchema.extend({ pearls: z.array(z.unknown()) });
 const ReferencedMergeV3ResultSchema = z.object({
   selections: z.array(z.object({ id: z.string(), importance: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).strict()),
   themes: z.array(z.object({ titleId: z.string(), pearlIds: z.array(z.string()).min(1) }).strict()).max(6),
@@ -1032,6 +1060,9 @@ export type AnalysisOutcome<T> =
   | { kind: "ok"; data: T }
   | { kind: "skipped"; reason: AnalysisSkipReason; detail: string };
 
+/** Optional on injected clients; native successes report every discarded pearl. */
+export type ChunkV3Outcome = AnalysisOutcome<ChunkV3Result> & { itemLosses?: readonly ChunkPearlItemLoss[] };
+
 export interface AnalysisLLMClient {
   runChunk(chunk: TranscriptChunk, model: string): Promise<AnalysisOutcome<ChunkResult>>;
   runMerge(pearls: readonly ChunkPearl[], concepts: readonly ChunkConcept[], model: string): Promise<AnalysisOutcome<MergeResult>>;
@@ -1054,7 +1085,7 @@ export interface AnalysisLLMClientV3 {
    * test double built against the pre-Phase-6 3-arg signature (see
    * test/analysis.test.ts) keeps compiling unchanged.
    */
-  runChunkV3(chunk: TranscriptChunk, domain: Domain, model: string, slideContext?: string): Promise<AnalysisOutcome<ChunkV3Result>>;
+  runChunkV3(chunk: TranscriptChunk, domain: Domain, model: string, slideContext?: string): Promise<ChunkV3Outcome>;
   runMergeV3(pearls: readonly ChunkPearlV3[], model: string): Promise<AnalysisOutcome<MergeV3Result>>;
 }
 
@@ -1096,10 +1127,12 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
     jsonSchema: Record<string, unknown>,
     model: string,
     maxTokens: number = ANALYSIS_MAX_TOKENS,
-    stage: AnalysisResponseStage = "chunk"
+    stage: AnalysisResponseStage = "chunk",
+    onVisibleText?: (text: string) => void
   ): Promise<AnalysisOutcome<T>> {
     const result = await this.caller.call({ system, userPrompt, jsonSchema, model, maxTokens });
     if (result.kind === "skipped") return result;
+    onVisibleText?.(result.text);
     let raw: unknown;
     try {
       raw = JSON.parse(result.text);
@@ -1138,21 +1171,52 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
     );
   }
 
-  async runChunkV3(chunk: TranscriptChunk, domain: Domain, model: string, slideContext?: string): Promise<AnalysisOutcome<ChunkV3Result>> {
+  async runChunkV3(chunk: TranscriptChunk, domain: Domain, model: string, slideContext?: string): Promise<ChunkV3Outcome> {
     const lens = resolveLensOrGeneric(this.dataDir, domain);
+    const jsonSchema = buildLensChunkJsonSchema(CHUNK_V3_JSON_SCHEMA, lens.overlayFields);
+    let visibleText = "";
     const result = await this.runStructured(
       buildChunkV3SystemPrompt(lens, slideContext),
       buildChunkV3UserPrompt(chunk),
-      NativeChunkV3ResultSchema,
-      buildLensChunkJsonSchema(CHUNK_V3_JSON_SCHEMA, lens.overlayFields),
-      model
+      NativeChunkEnvelopeSchema,
+      jsonSchema,
+      model,
+      ANALYSIS_MAX_TOKENS,
+      "chunk",
+      (text) => { visibleText = text; }
     );
     if (result.kind !== "ok") return result;
-    try {
-      return { kind: "ok", data: { ...result.data, pearls: groundPearls(result.data.pearls, chunk.sourceSegments) } };
-    } catch {
-      return { kind: "skipped", reason: "invalid_evidence", detail: "Pearl segment reference or verbatim quote did not match the supplied source" };
+    const pearls: ChunkV3Result["pearls"] = [];
+    const counts = { schema_validation: 0, invalid_evidence: 0 };
+    for (const raw of result.data.pearls) {
+      const parsed = NativeChunkPearlV3Schema.safeParse(raw);
+      if (!parsed.success) {
+        counts.schema_validation++;
+        continue;
+      }
+      try {
+        pearls.push(...groundPearls([parsed.data], chunk.sourceSegments));
+      } catch {
+        counts.invalid_evidence++;
+      }
     }
+    const itemLosses: ChunkPearlItemLoss[] = [];
+    for (const reason of ["schema_validation", "invalid_evidence"] as const) {
+      if (counts[reason]) itemLosses.push({ kind: "pearl", reason, count: counts[reason] });
+    }
+    if (itemLosses.length) {
+      await captureFailedVisibleResponse({
+        stage: "chunk", failureKind: counts.schema_validation ? "schema_validation" : "invalid_evidence",
+        parserInputText: visibleText, jsonSchema,
+      }, this.options.onFailedVisibleResponse);
+      if (pearls.length === 0 && result.data.units.length === 0) {
+        return {
+          kind: "skipped", reason: counts.schema_validation ? "parse_error" : "invalid_evidence",
+          detail: `Discarded ${counts.schema_validation + counts.invalid_evidence} invalid pearl(s); no valid study items remained`,
+        };
+      }
+    }
+    return { kind: "ok", data: { ...result.data, pearls }, ...(itemLosses.length ? { itemLosses } : {}) };
   }
 
   async runMergeV3(pearls: readonly ChunkPearlV3[], model: string): Promise<AnalysisOutcome<MergeV3Result>> {
@@ -2057,6 +2121,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
   let succeeded = 0;
   const skippedDetails: string[] = [];
   const skippedChunks: z.infer<typeof AnalysisCompletenessSchema>["skippedChunks"] = [];
+  const itemLosses: NonNullable<z.infer<typeof AnalysisCompletenessSchema>["itemLosses"]> = [];
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
@@ -2070,6 +2135,15 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     // eslint-disable-next-line no-await-in-loop -- chunks are analyzed sequentially by design (progress reporting, bounded concurrency to the API)
     const outcome = await params.client.runChunkV3(chunk, domain, params.model, slideContext);
     if (outcome.kind === "ok") {
+      const losses = z.array(ChunkPearlItemLossSchema).safeParse(outcome.itemLosses ?? []);
+      if (!losses.success || new Set(losses.data.map((loss) => `${loss.kind}:${loss.reason}`)).size !== losses.data.length) {
+        throw new AnalysisRunError("Invalid chunk item-loss metadata");
+      }
+      for (const loss of losses.data) {
+        // The host attaches the actual window. Clients cannot invent an index
+        // or time range, including when empty transcript windows were skipped.
+        itemLosses.push({ ...loss, index: i, startSec: chunk.startSec, endSec: chunk.endSec });
+      }
       succeeded++;
       collectedChunks.push({ chunk, result: outcome.data });
     } else {
@@ -2162,7 +2236,11 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     model: params.model,
     version: 3,
     source: params.source ?? "model",
-    completeness: { status: skippedChunks.length ? "partial" : "complete", plannedChunks: chunks.length, successfulChunks: succeeded, skippedChunks },
+    completeness: {
+      status: skippedChunks.length || itemLosses.length ? "partial" : "complete",
+      plannedChunks: chunks.length, successfulChunks: succeeded, skippedChunks,
+      ...(itemLosses.length ? { itemLosses } : {}),
+    },
     domain,
     pearls: finalPearls,
     concepts: unitsToConceptsMirror(correctedUnits),

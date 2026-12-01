@@ -1,7 +1,6 @@
-// V3-B B3 "Study Path rail tab" (SPEC): a linear, prerequisite-ordered walk
-// of the video's typed units — topological order over REQUIRES/
-// PROCEDURE_STEP edges, falling back to anchor time order (see
-// lib/studyPath.ts's topoSortUnits, fully unit-tested there). Each step
+// Study Path is a linear walk through the video's typed units in source
+// chronology. Model-proposed relationships do not establish prerequisites.
+// Each step
 // reuses UnitProposalCard (same generation-slot + attest/edit/dismiss UI as
 // the Concepts rail's proposal list) — this component only owns the
 // ordering and the "n/m attested" progress line. Explicitly NO graph
@@ -52,9 +51,8 @@ export function StudyPathSection(): JSX.Element | null {
   const attestations = useStudyLoopStore((s) => s.attestations);
 
   const units = analysis?.version === 3 ? analysis.units : undefined;
-  const edges = analysis?.version === 3 ? (analysis.edges ?? []) : [];
 
-  const steps = useMemo(() => (units && units.length > 0 ? buildStudyPathSteps(units, edges) : []), [units, edges]);
+  const steps = useMemo(() => (units && units.length > 0 ? buildStudyPathSteps(units) : []), [units]);
 
   if (!units || units.length === 0) return null;
 
@@ -73,7 +71,7 @@ export function StudyPathSection(): JSX.Element | null {
   return (
     <div className={styles.pane}>
       <div className={styles.progress}>
-        {attestedCount} / {units.length} attested
+        Source order · {attestedCount} / {units.length} attested
         {claimedCount > 0 && ` · ${restatedCount} restated · ${claimedCount} claimed`}
       </div>
       <div className={styles.list}>

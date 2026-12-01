@@ -6,6 +6,7 @@
 // card for imported overlays.
 import { useEffect, useRef, useState } from "react";
 import { useStudyLoopStore } from "../state/store";
+import { partialAnalysisDetails } from "../lib/analysisStatus";
 import { sortPearls, starStates, hashHueForHandle, AI_CONCEPT_ID_PREFIX } from "../lib/analysisFormat";
 import { formatTimestamp } from "../lib/time";
 import { Icon } from "../components/icons";
@@ -373,7 +374,7 @@ export function OthersAnalysisSection(): JSX.Element | null {
               {overlay.bundle.shareHandle}
             </div>
             {overlay.bundle.completeness?.status === "partial" && (
-              <p className={styles.empty}>Shared partial analysis: some sections could not be processed.</p>
+              <p className={styles.empty}>Shared partial analysis: {partialAnalysisDetails(overlay.bundle.completeness)} Some topics may be missing.</p>
             )}
             {overlay.bundle.lessonSummary?.trim() && (
               <LessonSummaryIntroCard summary={overlay.bundle.lessonSummary.trim()} />

@@ -169,6 +169,14 @@ function renderConcepts(concepts: readonly ConceptCard[], watchedUpTo: number): 
 export function renderCompiledDocument(input: CompileInput): string {
   const compiledAt = input.compiledAt ?? new Date().toISOString().slice(0, 10);
   const summary = input.lessonSummary?.trim();
+  const completeness = input.analysisCompleteness;
+  const omittedInsights = (completeness?.itemLosses ?? []).reduce((count, loss) => count + loss.count, 0);
+  const partialDetails = completeness?.status === "partial" ? [
+    completeness.skippedChunks.length
+      ? `${completeness.skippedChunks.length} of ${completeness.plannedChunks} overlapping transcript sections could not be analyzed.`
+      : `${completeness.plannedChunks} transcript section${completeness.plannedChunks === 1 ? "" : "s"} processed.`,
+    ...(omittedInsights ? [`${omittedInsights} proposed insight${omittedInsights === 1 ? " was" : "s were"} omitted because validation failed.`] : []),
+  ].join(" ") : null;
   const parts = [
     `# ${input.title}`,
     "",
@@ -176,7 +184,7 @@ export function renderCompiledDocument(input: CompileInput): string {
     `**Compiled:** ${compiledAt}`,
     "",
     ...(input.analysisCompleteness?.status === "partial" ? [
-      `> **Partial AI analysis:** ${input.analysisCompleteness.skippedChunks.length} of ${input.analysisCompleteness.plannedChunks} overlapping transcript sections could not be analyzed. Some ideas may be missing; this count does not measure lesson coverage. Available insights and your notes are included below.`,
+      `> **Partial AI analysis:** ${partialDetails} Some ideas may be missing; this count does not measure lesson coverage. Available insights and your notes are included below.`,
       "",
     ] : []),
     "---",

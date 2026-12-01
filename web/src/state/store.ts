@@ -2391,7 +2391,7 @@ export const useStudyLoopStore = create<StudyLoopStore>((set, get) => ({
               if (get().currentProject?.id !== projectId) return;
               set({ analysis });
               get().pushToast(
-                analysis.completeness?.status === "partial" ? "Partial analysis saved — some sections could not be processed" : "Analysis saved",
+                analysis.completeness?.status === "partial" ? "Partial analysis saved — some material could not be processed or validated" : "Analysis saved",
                 analysis.completeness?.status === "partial" ? "info" : "success"
               );
               get().loadHeatmap();
