@@ -1,6 +1,6 @@
 # Structured analysis and evidence preservation
 
-PR #13 merged at `06e6f8d82e993d4b11e97c02262f4ed9ad55bbed`. The previous [same-source comparison](ANALYSIS-REPAIR-2026-12-01.md) remains unchanged: two malformed extraction responses and semantic failures in all four cases. This follow-up has offline validation only; it does not establish that live JSON generation or semantic accuracy has improved.
+PR #13 merged at `06e6f8d82e993d4b11e97c02262f4ed9ad55bbed`. The previous [same-source comparison](ANALYSIS-REPAIR-2026-12-01.md) remains unchanged. This follow-up was frozen at `c703f00165e98202d3f7d42a1bde241efaa8efe3` for four newly authorized attempts. The new batch produced one partial analysis and three rejected analyses. It establishes reproducible failure evidence and stronger mechanical rejection, not improved end-to-end reliability or semantic acceptance.
 
 ## Smaller requests and reproducible failures
 
@@ -8,7 +8,7 @@ The native extraction schema now includes only the active lens's supported overl
 
 An optional callback captures a failed visible JSON response for an isolated diagnostic runner. It distinguishes JSON syntax from schema validation, records schema and full-response hashes, and bounds retained text at 65,536 UTF-16 code units without splitting surrogate pairs. The application does not enable the callback or write response text by default. It excludes reasoning, prompts, configuration, credentials and raw upstream errors from the callback contract. Parser error messages exposed through ordinary status/logging paths are fixed or count-only. Callback failure does not trigger another model request.
 
-The original malformed response bodies were not retained. No specific syntax defect can be reproduced from those earlier numeric diagnostics, and no speculative JSON repair or retry has been added. Smaller payloads remain a reliability hypothesis pending new generation evidence.
+The original malformed response bodies were not retained. No specific syntax defect can be reproduced from those earlier numeric diagnostics, and no speculative JSON repair or retry has been added. Smaller payloads remain an unproven reliability hypothesis; the comparison below does not establish an improved success rate.
 
 ## Preserve source identity through extraction and synthesis
 
@@ -24,7 +24,7 @@ New unit identities do not inherit attestations from a different claim. Graded o
 
 ## Verification and limits
 
-All 1,332 server tests and 365 web tests pass, together with both typechecks, the production build and all five browser tests. Five new production-route tests cover the attestation cap adjustment, and five web regressions cover current-unit progress counts. Focused tests exercise native request schemas, parse-failure capture, exact repeated-quote timestamps, reference-only synthesis, conservative merging, final evidence rejection, saved-result retention, share round trips, and retained learner history.
+The frozen implementation passed 1,332 server tests, 365 web tests, both typechecks, the production build and all five browser tests. Five new production-route tests cover the attestation cap adjustment, and five web regressions cover current-unit progress counts. Focused tests exercise native request schemas, parse-failure capture, exact repeated-quote timestamps, reference-only synthesis, conservative merging, final evidence rejection, saved-result retention, share round trips, and retained learner history.
 
 The refreshed staged GitNexus review enumerated 353 changed symbols and 43 affected flows across 27 files, with CRITICAL risk because shared analysis contracts and study-view components change. The full structured report was retained and its affected flows inspected. FTS remains unavailable and static interface dispatch/process enumeration have coverage limits; graph results do not establish exhaustive safety. Independent code review identified and resolved the retired-history cap and progress-count regressions.
 
@@ -32,8 +32,27 @@ An offline replay of the four previous frozen outputs through the new final evid
 
 The broader accuracy gate remains **HOLD**. Matching quotes cannot prove the surrounding claim, actor, direction, qualification or relation. Conservative merging can increase card counts. Same-time pearls currently cause rejection until review identity is redesigned. Theme grouping, cross-project registry merging, study-path relationship trust, learner outcomes, visual evidence and slide evidence require separate validation. Previously reviewed sources can provide regression comparisons, not independent fresh holdouts.
 
-## Next isolated comparison
+## Frozen isolated comparison
 
-The prepared private runner permits one attempt per source with the same frozen captions and configured Z.ai GLM-5 account. P3 runs first. Once that attempt finishes with valid telemetry, infrastructure and unchanged original-file hashes, the other three cases may run even if the pilot was partial or rejected by an application gate. A failed application result is comparison evidence. Infrastructure or integrity failure stops the batch. The protocol allows fourteen expected provider calls and at most eighteen including optional lens generation, with no retry or code/input change between cases.
+The user explicitly approved a new batch of one attempt per source with the same frozen captions and configured Z.ai GLM-5 account. P3 ran first. Its telemetry, infrastructure and original-file checks passed, so the other three cases ran under the authorized protocol despite the partial pilot result. The batch made eleven provider calls, below the eighteen-call bound; rejected extraction skipped later synthesis calls. No retry, optional lens generation, or code/input change occurred. All original configuration/project hashes stayed unchanged. The original application was not modified or restarted.
 
-Failed visible responses and intermediate outcomes remain private for offline diagnosis; public evidence is limited to allowlisted counts and hashes. The original application and its configuration are not modified or restarted. The earlier four-run authorization is exhausted; a new batch requires renewed authorization before any provider call.
+| Case | Result | Successful extraction chunks | Diagnosed rejection |
+| --- | --- | --- | --- |
+| P1 | Failed; no new analysis saved | 0/1 | Seven pearl objects omit required `insight` |
+| P2 | Failed; no new analysis saved | 0/1 | One pearl has an unexpected property |
+| P3 | Partial; first 0–480s chunk retained | 1/2 | Four pearls in the 420–523.6s chunk omit required `insight` |
+| C1 | Failed; no new analysis saved | 0/2 | Each chunk has one quote paired with the wrong caption-segment ID |
+
+All eleven provider calls reported `stop` at the unchanged 32,768-token cap. Reported usage totals 54,501 tokens, including 193 reasoning tokens despite sending the disabled-thinking setting. Six extraction chunks yielded one success, three schema rejections and two source-reference rejections. There were zero JSON syntax or output-limit failures in this batch. The prior malformed bodies were not captured, so these new schema defects cannot be assigned retroactively to those earlier syntax failures. A single stochastic batch with a stricter acceptance contract cannot establish an improved failure rate; usable output regressed from two complete/two partial results to zero complete/one partial/three failures.
+
+All five captured rejected responses are complete, valid JSON. Offline replay through the frozen production methods reproduces every rejection and verifies request/schema/response hashes. C1's two incorrect references quote text from another supplied segment, so this is a specific source-binding defect rather than absent text. The host rejects those references without guessing a replacement timestamp. See sanitized [generation evidence](structured-analysis-evidence-2026-12-01/generation-results.json) and [capture diagnosis](structured-analysis-evidence-2026-12-01/capture-diagnosis.json). Raw failed text, successful intermediates and full semantic reviews remain private.
+
+## Source-fidelity review and follow-up
+
+P3's saved partial output passes all 37 checks in the unchanged anchor oracle, and all eight pearls retain exact cited segment-start times. Its prewritten twelve-fact checklist now has nine covered and three partially covered facts, compared with three covered, one partial and eight omitted in the prior tail-only result. That is descriptive coverage of a partial repeated-source output, not accuracy or complete-run admission. It still fails source-fidelity review: a dependency relation contradicts the conditions of the taught alternative, some roll conditions/timing are lost, and one pearl adds an unsupported explanatory relation. Exact source references prevent timestamp drift; they do not validate those interpretations. One exact citation supports only part of the accompanying insight. Theme text is copied from selected source pearls, so an extraction defect can survive unchanged into a theme, and a theme title can still be narrower than its group.
+
+The other three cases have no accepted analysis. Their rejected responses were inspected only as diagnostic material and receive no accepted coverage or fresh-holdout credit. P1 still resolves ambiguous visual references into definite mechanics and includes a nonexistent local unit link. P2 still asserts procedure-step relationships from topic progression, adds a phase to an optional cue, and contains two altered quotations. C1 retains unsupported mechanism/relationship classifications and loses a source qualification in explicit all-individual labels, despite retaining qualifications in nearby bodies. An independent reviewer confirmed the C1 findings as source-fidelity defects in rejected output, not medical falsehood claims. Sanitized reviews: [P1](structured-analysis-evidence-2026-12-01/semantic-P1.json), [P2](structured-analysis-evidence-2026-12-01/semantic-P2.json), [P3](structured-analysis-evidence-2026-12-01/semantic-P3.json), [C1](structured-analysis-evidence-2026-12-01/semantic-C1.json).
+
+The directly observed missing-field failure motivates a narrow prompt follow-up: name every required pearl property explicitly, distinguish the explanatory `insight` from the verbatim `quote`, and require the exact ID attached to the quoted line. Missing prose is not invented from a quote, unexpected properties remain rejected, and source-reference validation is unchanged. This follow-up has offline request-boundary validation only and was not used in the frozen batch above. All 1,335 server tests, both typechecks and the production build pass after the prompt follow-up; web/browser code is unchanged from the 365-web/five-browser checks above.
+
+All four authorized attempts are consumed. No further provider run has been made. Broad accuracy remains **HOLD**; neither the complete-corpus/learner gates nor independent holdouts are satisfied.

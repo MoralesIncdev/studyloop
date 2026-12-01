@@ -29,6 +29,37 @@ function clientReturning(response: unknown) {
 }
 
 describe("native pearl source references", () => {
+  it("names the complete native pearl contract at the actual request boundary and preserves a separate insight", async () => {
+    const insight = "Let a wet surface rest and avoid heating it.";
+    const { client, requests } = clientReturning({ pearls: [{ ...wirePearl, insight }], units: [], edges: [] });
+    const result = await client.runChunkV3(chunkTranscript(source)[0], "generic", "test-model");
+    expect(requests).toHaveLength(1);
+    const request = requests[0];
+    const declared = request.system.match(/Each pearl must contain exactly these JSON properties: ([^.]+)\./)?.[1];
+    expect(declared).toBeDefined();
+    const promptKeys = [...declared!.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    const expectedKeys = ["segmentId", "quote", "label", "insight", "importance", "unitLabel", "enrichment"];
+    const pearlWire = (request.jsonSchema as { properties: { pearls: { items: {
+      properties: Record<string, unknown>; required: string[]; additionalProperties: boolean;
+    } } } }).properties.pearls.items;
+    expect(promptKeys).toEqual(expectedKeys);
+    expect([...pearlWire.required].sort()).toEqual([...expectedKeys].sort());
+    expect(Object.keys(pearlWire.properties).sort()).toEqual([...expectedKeys].sort());
+    expect(pearlWire.additionalProperties).toBe(false);
+    expect(request.system).toContain('providing "quote" does not replace "insight"');
+    expect(request.system).toContain('Copy "segmentId" from THAT SAME line, never an adjacent line.');
+    expect(result).toMatchObject({ kind: "ok", data: { pearls: [{ insight, sourceAnchor: { quote: wirePearl.quote } }] } });
+  });
+
+  it.each([
+    { insight: undefined },
+    { insalt: "Unexpected property" },
+  ])("rejects incomplete or extra pearl fields without repairing prose %j", async changes => {
+    const { client } = clientReturning({ pearls: [{ ...wirePearl, ...changes }], units: [], edges: [] });
+    expect(await client.runChunkV3(chunkTranscript(source)[0], "generic", "test-model"))
+      .toMatchObject({ kind: "skipped", reason: "parse_error", detail: "JSON response did not match the expected schema (1 issue(s))" });
+  });
+
   it("binds a repeated quotation to the cited occurrence's exact start, not the earliest occurrence", async () => {
     const chunk = chunkTranscript(source)[0];
     const { client, requests } = clientReturning({ pearls: [wirePearl], units: [], edges: [] });

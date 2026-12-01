@@ -1,0 +1,68 @@
+{
+  "caseId": "P2",
+  "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "scope": "rejected extraction response only; no saved analysis or accepted coverage; no fresh holdout credit",
+  "privateReviewSha256": "ecb44146f366394a0b5576fe613656eacdc4d7b442eb402a3e603d6f418ad8b5",
+  "acceptedOutput": false,
+  "semanticAcceptance": false,
+  "counts": {
+    "unitsInspected": 5,
+    "unitAnchorsInspected": 16,
+    "pearlsInspected": 3,
+    "edgesInspected": 3,
+    "themesInspected": 0,
+    "conceptMirrorsInspected": 0
+  },
+  "descriptiveRejectedTextCoverage": {
+    "eligibleFacts": 6,
+    "covered": 5,
+    "partial": 1,
+    "omitted": 0,
+    "acceptedCoverageCredit": false
+  },
+  "rawQuoteChecks": {
+    "unitQuotesMatched": 15,
+    "unitQuotesTotal": 16,
+    "edgeQuotesMatched": 2,
+    "edgeQuotesTotal": 3,
+    "pearlReferencesMatched": 3,
+    "pearlReferencesTotal": 3,
+    "productionFinalGateReached": false
+  },
+  "findings": [
+    {
+      "category": "unsupported_typed_relation",
+      "edgeIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "category": "unsupported_physical_phase",
+      "unitIndexes": [
+        3
+      ],
+      "pearlIndexes": [
+        2
+      ]
+    },
+    {
+      "category": "demonstrative_scope_strengthening",
+      "unitIndexes": [
+        1
+      ],
+      "pearlIndexes": [
+        1
+      ]
+    },
+    {
+      "category": "quote_not_found",
+      "unitIndex": 2,
+      "anchorIndex": 0,
+      "edgeIndex": 1
+    }
+  ],
+  "sourceFidelityGate": "FAIL",
+  "broaderGate": "HOLD"
+}

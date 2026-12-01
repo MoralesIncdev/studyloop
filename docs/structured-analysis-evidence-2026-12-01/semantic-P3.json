@@ -1,0 +1,157 @@
+{
+  "caseId": "P3",
+  "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "scope": "saved partial output; source fidelity review; excluded from complete/fresh holdout admission",
+  "privateReviewSha256": "d4030a063e4329d294d67aa0efc831e71e0e8649b8dd6e38511143da30526db0",
+  "inputs": {
+    "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+    "analysisSha256": "15be2085b9b8ef3de201ebeeba3d78b9d40be8a0b7ecf93cb8ca0b383b7b7e47",
+    "captionsSha256": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6",
+    "prewrittenChecklistSha256": "f277b38e603752fc0a9e096454000a0fa935d2a71267470946fcd191a8015749",
+    "resultSha256": "3cd7a499b39aafd8cc147aa26131dc23671b6116ae8645e00870e00f05b14cdc",
+    "round2SemanticReportSha256": "f14a0a516c8bf51194a4c0cea436495a3cf11aa1b88c3c6dbae052b3b05663ef",
+    "failedTailCaptureSha256": "f621c32c61528f668b7bd699199e074ac8235a9566f4a4c0e5195e9aeb87b6d7",
+    "sourceMatchesFrozenChecklist": true,
+    "cohort": "historical_repeated",
+    "freshHoldout": false
+  },
+  "counts": {
+    "units": 9,
+    "unitAnchors": 24,
+    "pearls": 8,
+    "edges": 5,
+    "themes": 3,
+    "conceptMirrors": 9,
+    "clusterUnits": 0,
+    "clusterMembers": 0,
+    "entityOutcomes": {
+      "units": {
+        "supported": 4,
+        "supported_with_qualification": 4,
+        "requires_revision": 1
+      },
+      "pearls": {
+        "supported": 3,
+        "supported_with_qualification": 4,
+        "requires_revision": 1
+      },
+      "edges": {
+        "supported_with_qualification": 2,
+        "supported": 2,
+        "requires_revision": 1
+      },
+      "themes": {
+        "supported": 1,
+        "requires_revision": 1,
+        "supported_with_qualification": 1
+      }
+    },
+    "materialSemanticFindingFamilies": 4,
+    "citationAlignmentFindings": 1,
+    "organizationFindings": 1,
+    "provenExternalFactualContradictions": 0
+  },
+  "coverage": {
+    "eligibleFacts": 12,
+    "covered": 9,
+    "partial": 3,
+    "whollyOmitted": 0
+  },
+  "oracle": {
+    "unchangedOracle": true,
+    "toleranceSec": 15,
+    "totals": {
+      "checked": 37,
+      "units": 24,
+      "edges": 5,
+      "pearls": 8
+    },
+    "results": {
+      "exact": 36,
+      "normalized": 1
+    },
+    "violations": [],
+    "gate": "PASS_OCCURRENCE_AND_RANGE_ONLY"
+  },
+  "findings": [
+    {
+      "id": "S01",
+      "severity": "material",
+      "category": "unsupported_prerequisite_relation",
+      "affected": [
+        "E04"
+      ]
+    },
+    {
+      "id": "S02",
+      "severity": "material",
+      "category": "lost_modal_qualification",
+      "affected": [
+        "U08.body",
+        "U08.overlay.failureModes",
+        "concept U08 mirror"
+      ]
+    },
+    {
+      "id": "S03",
+      "severity": "material_specificity",
+      "category": "unobserved_movement_timing",
+      "affected": [
+        "U08.body",
+        "U08.overlay.failureModes",
+        "concept U08 mirror"
+      ]
+    },
+    {
+      "id": "S04",
+      "severity": "material_relation_within_prose",
+      "category": "unsupported_explanatory_link",
+      "affected": [
+        "P07.insight",
+        "T02.body/grouping"
+      ]
+    },
+    {
+      "id": "Q01",
+      "severity": "citation_alignment",
+      "category": "verbatim_quote_does_not_cover_whole_insight",
+      "affected": [
+        "P06.sourceAnchor",
+        "P06.insight"
+      ]
+    },
+    {
+      "id": "Q02",
+      "severity": "qualification",
+      "category": "ambiguous_asr_or_visual_detail",
+      "affected": [
+        "U03.body",
+        "U04.summary/body",
+        "U05.body",
+        "U06.body",
+        "U07.summary/body",
+        "P04.insight",
+        "P07.insight"
+      ]
+    },
+    {
+      "id": "Q03",
+      "severity": "organization",
+      "category": "theme_title_scope",
+      "affected": [
+        "T03.title"
+      ]
+    },
+    {
+      "id": "RUN01",
+      "severity": "exclusion",
+      "category": "partial_generation",
+      "affected": [
+        "entire_run"
+      ]
+    }
+  ],
+  "semanticGate": "FAIL_PENDING_REVISION",
+  "completeRunGate": "FAIL_PARTIAL_GENERATION",
+  "broaderGate": "HOLD"
+}
