@@ -4,6 +4,7 @@
 // never a score or a streak — see project_video_study_app learnings.
 import { useStudyLoopStore } from "../../state/store";
 import { formatTimestamp } from "../../lib/time";
+import { currentAttestationCounts } from "../../lib/attestationCounts";
 import { Icon } from "../../components/icons";
 import type { Modality } from "../../state/store";
 import styles from "./Cabinets.module.css";
@@ -32,13 +33,10 @@ export function SessionCabinet(): JSX.Element {
   const setStudySurface = useStudyLoopStore((s) => s.setStudySurface);
   const unitCount = useStudyLoopStore((s) => s.analysis?.units?.length ?? 0);
   const attestedCount = useStudyLoopStore(
-    (s) => Object.values(s.attestations).filter((a) => a.status === "attested").length
+    (s) => currentAttestationCounts(s.analysis?.units, s.attestations).attested
   );
-  // Phase 3 "Restated vs claimed counts": mirrors server/src/lib/attestation.ts's
-  // restatedCount (attested AND non-empty userTake), computed the same
-  // client-side way attestedCount already is above.
   const restatedCount = useStudyLoopStore(
-    (s) => Object.values(s.attestations).filter((a) => a.status === "attested" && Boolean(a.userTake?.trim())).length
+    (s) => currentAttestationCounts(s.analysis?.units, s.attestations).restated
   );
   const claimedCount = attestedCount - restatedCount;
   const noteCount = useStudyLoopStore((s) => s.bubbles.length);

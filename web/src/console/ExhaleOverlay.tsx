@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStudyLoopStore } from "../state/store";
 import type { ContinuityCandidate } from "../lib/types";
+import { currentAttestationCounts } from "../lib/attestationCounts";
 import styles from "./ExhaleOverlay.module.css";
 
 /** "The end" = within this many seconds of the duration. */
@@ -38,17 +39,9 @@ export function ExhaleOverlay(): JSX.Element | null {
     if (!inTail) setDismissed(false);
   }, [inTail]);
 
-  const attestedCount = useMemo(
-    () => Object.values(attestations).filter((a) => a.status === "attested").length,
-    [attestations]
-  );
-  // Phase 3 "Restated vs claimed counts": mirrors server/src/lib/attestation.ts's
-  // restatedCount (attested AND non-empty userTake) — computed client-side
-  // the same way attestedCount already is, since attestations are served as
-  // the raw map rather than pre-aggregated counts.
-  const restatedCount = useMemo(
-    () => Object.values(attestations).filter((a) => a.status === "attested" && Boolean(a.userTake?.trim())).length,
-    [attestations]
+  const { attested: attestedCount, restated: restatedCount } = useMemo(
+    () => currentAttestationCounts(analysis?.units, attestations),
+    [analysis?.units, attestations]
   );
   const claimedCount = attestedCount - restatedCount;
   const unitCount = analysis?.units?.length ?? 0;

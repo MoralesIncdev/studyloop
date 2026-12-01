@@ -1,0 +1,40 @@
+{
+  "caseId": "C1",
+  "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "scope": "rejected extraction responses only; no persisted analysis; no semantic acceptance or fresh holdout credit",
+  "counts": {
+    "rejectedChunks": 2,
+    "unitsInspected": 25,
+    "pearlsInspected": 10,
+    "edgesInspected": 8,
+    "themesInspected": 0
+  },
+  "acceptedOutput": false,
+  "semanticAcceptance": false,
+  "coverageScore": null,
+  "coverageReason": "No application-accepted output. Captured rejected text is diagnostic evidence, not available teaching.",
+  "resultSha256": "d4d242c04f9f35f56d5babdcfc0ce26d116c7f1da3b9b4ab3b3cc303001c8ea8",
+  "privateReviewSha256": "36f9005fce9d75514ab352ed49660ec59153a20a970d186336e58a5122cb44c2",
+  "findings": [
+    {
+      "category": "invalid_source_reference",
+      "surface": "both extraction chunks"
+    },
+    {
+      "category": "qualification_scope",
+      "surface": "chunk0 pearl7 label; chunk1 pearl0 label and unit2 label"
+    },
+    {
+      "category": "unsupported_mechanism_overlay",
+      "surface": "chunk0 unit indices7,11,14"
+    },
+    {
+      "category": "unsupported_typed_relation",
+      "surface": "chunk1 edge1"
+    },
+    {
+      "category": "latent_navigation_defect",
+      "surface": "chunk0 unit1 and unit3 anchor times"
+    }
+  ]
+}

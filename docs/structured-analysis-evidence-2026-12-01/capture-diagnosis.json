@@ -1,0 +1,353 @@
+{
+  "protocol": "offline_native_capture_diagnosis_v1",
+  "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "frozenManifestSha256": "187925615291d7a1969e2847190e92b70bd11e09251ce9e8bbc2b9751a0d312e",
+  "codeAndLensHashesVerifiedBeforeAndAfter": true,
+  "dependencyManifestHashesVerified": true,
+  "noProviderCalls": true,
+  "noEvidenceMutation": true,
+  "caveats": [
+    "Native schema is reconstructed from production leaf schemas; production method replay independently verifies the same rejection.",
+    "Successful chunk has returned intermediate data only; exact raw response replay is unavailable.",
+    "Schema/source matching is not a semantic accuracy audit.",
+    "Prior batches without raw failed captures cannot be assigned the same defect."
+  ],
+  "chunkOutcomes": [
+    {
+      "caseId": "P3",
+      "chunkIndex": 0,
+      "startSec": 0,
+      "endSec": 480,
+      "kind": "ok",
+      "reason": null,
+      "artifactSha256": "7cea291c712978a112f9ab240beae578d9cf2b6745b9c70786be1c4cab136be1",
+      "returnedCounts": {
+        "pearls": 8,
+        "units": 9,
+        "edges": 5
+      },
+      "rawSuccessfulResponseCaptured": false
+    },
+    {
+      "caseId": "P3",
+      "chunkIndex": 1,
+      "startSec": 420,
+      "endSec": 523.6,
+      "kind": "skipped",
+      "reason": "parse_error",
+      "artifactSha256": "b9ab74f34ffdf54675fe237c48f363c55fea06521fa894941f92041b302c92ee",
+      "returnedCounts": null,
+      "rawSuccessfulResponseCaptured": false
+    },
+    {
+      "caseId": "P1",
+      "chunkIndex": 0,
+      "startSec": 0,
+      "endSec": 308.72,
+      "kind": "skipped",
+      "reason": "parse_error",
+      "artifactSha256": "31751fffb5b74bdd846c0fadd9a11e8adefcfdd71e8163d66b52d7483e77b8eb",
+      "returnedCounts": null,
+      "rawSuccessfulResponseCaptured": false
+    },
+    {
+      "caseId": "P2",
+      "chunkIndex": 0,
+      "startSec": 0,
+      "endSec": 267.84,
+      "kind": "skipped",
+      "reason": "parse_error",
+      "artifactSha256": "9c1dda0877bdc89ea6db76188e6305c1e4c067085ec7b715dd84bbec5a061019",
+      "returnedCounts": null,
+      "rawSuccessfulResponseCaptured": false
+    },
+    {
+      "caseId": "C1",
+      "chunkIndex": 0,
+      "startSec": 0,
+      "endSec": 480,
+      "kind": "skipped",
+      "reason": "invalid_evidence",
+      "artifactSha256": "daaaa4be5214d0d8bc4686156fe68442816ead4eab9b23a225154e13ec905bf6",
+      "returnedCounts": null,
+      "rawSuccessfulResponseCaptured": false
+    },
+    {
+      "caseId": "C1",
+      "chunkIndex": 1,
+      "startSec": 420,
+      "endSec": 544.338,
+      "kind": "skipped",
+      "reason": "invalid_evidence",
+      "artifactSha256": "b080cdadff716cd9cc2ca4d8ce25ac6c03a31c2fa321240898e3299f4f786d66",
+      "returnedCounts": null,
+      "rawSuccessfulResponseCaptured": false
+    }
+  ],
+  "captures": [
+    {
+      "caseId": "P3",
+      "callIndex": 3,
+      "chunkIndex": 1,
+      "failureKind": "schema_validation",
+      "captureSha256": "f621c32c61528f668b7bd699199e074ac8235a9566f4a4c0e5195e9aeb87b6d7",
+      "responseSha256": "e88afccd123242582c55c59ae58f024db80aaa489948e6b1d8dc6e70c26cd747",
+      "schemaSha256": "b55eaf1fed1db7761b27da4ad4e0a7907ad34808908ef39bb549630d44702e04",
+      "capturedChars": 8609,
+      "originalChars": 8609,
+      "truncated": false,
+      "captureFileHashVerified": true,
+      "schemaMetadataHashVerified": true,
+      "responseHashVerified": true,
+      "fullReplayAvailable": true,
+      "jsonSyntaxValid": true,
+      "counts": {
+        "pearls": 4,
+        "units": 9,
+        "edges": 4
+      },
+      "nativeSchemaValid": false,
+      "productionRequestHashVerified": true,
+      "productionSchemaHashVerified": true,
+      "productionOutcomeMatchesFrozen": true,
+      "productionCaptureMatchesFrozen": true,
+      "schemaIssueCount": 4,
+      "schemaIssueCodes": [
+        "invalid_type",
+        "invalid_type",
+        "invalid_type",
+        "invalid_type"
+      ],
+      "missingInsightFields": 4,
+      "unexpectedKeyIssues": 0,
+      "invalidSourceReferences": 0,
+      "grounding": []
+    },
+    {
+      "caseId": "P1",
+      "callIndex": 2,
+      "chunkIndex": 0,
+      "failureKind": "schema_validation",
+      "captureSha256": "5dd425179fef32aeb190b345d85a231793f11837f943feab5a770a8c59f9ded1",
+      "responseSha256": "094002456ad87c49b4afda6704438f909d847fdfc5817eb09c9911c9454bc489",
+      "schemaSha256": "b55eaf1fed1db7761b27da4ad4e0a7907ad34808908ef39bb549630d44702e04",
+      "capturedChars": 9183,
+      "originalChars": 9183,
+      "truncated": false,
+      "captureFileHashVerified": true,
+      "schemaMetadataHashVerified": true,
+      "responseHashVerified": true,
+      "fullReplayAvailable": true,
+      "jsonSyntaxValid": true,
+      "counts": {
+        "pearls": 7,
+        "units": 11,
+        "edges": 3
+      },
+      "nativeSchemaValid": false,
+      "productionRequestHashVerified": true,
+      "productionSchemaHashVerified": true,
+      "productionOutcomeMatchesFrozen": true,
+      "productionCaptureMatchesFrozen": true,
+      "schemaIssueCount": 7,
+      "schemaIssueCodes": [
+        "invalid_type",
+        "invalid_type",
+        "invalid_type",
+        "invalid_type",
+        "invalid_type",
+        "invalid_type",
+        "invalid_type"
+      ],
+      "missingInsightFields": 7,
+      "unexpectedKeyIssues": 0,
+      "invalidSourceReferences": 0,
+      "grounding": []
+    },
+    {
+      "caseId": "P2",
+      "callIndex": 2,
+      "chunkIndex": 0,
+      "failureKind": "schema_validation",
+      "captureSha256": "f8e775e3dcb850012978d45aef3eaff54342adb172c5cdf407d55a3fec684eee",
+      "responseSha256": "300381c87b68320f6dff55f8dea07d20452ad8e3c3dfce71b4c80eaaed2bd4b5",
+      "schemaSha256": "b55eaf1fed1db7761b27da4ad4e0a7907ad34808908ef39bb549630d44702e04",
+      "capturedChars": 5060,
+      "originalChars": 5060,
+      "truncated": false,
+      "captureFileHashVerified": true,
+      "schemaMetadataHashVerified": true,
+      "responseHashVerified": true,
+      "fullReplayAvailable": true,
+      "jsonSyntaxValid": true,
+      "counts": {
+        "pearls": 3,
+        "units": 5,
+        "edges": 3
+      },
+      "nativeSchemaValid": false,
+      "productionRequestHashVerified": true,
+      "productionSchemaHashVerified": true,
+      "productionOutcomeMatchesFrozen": true,
+      "productionCaptureMatchesFrozen": true,
+      "schemaIssueCount": 1,
+      "schemaIssueCodes": [
+        "unrecognized_keys"
+      ],
+      "missingInsightFields": 0,
+      "unexpectedKeyIssues": 1,
+      "invalidSourceReferences": 0,
+      "grounding": []
+    },
+    {
+      "caseId": "C1",
+      "callIndex": 2,
+      "chunkIndex": 0,
+      "failureKind": "invalid_evidence",
+      "captureSha256": "c80213455d524bc85857172f54a39d3c04c04166d493ca8a6b12f3d695df7190",
+      "responseSha256": "17de4573cc84040baeb9585c555cfc48f1de7191c06d4c8cb23cb2fe7532ea46",
+      "schemaSha256": "24247668b163f8c839be02057613aaa41b4ff14495de8b4e572c1bee574ca0cd",
+      "capturedChars": 30792,
+      "originalChars": 30792,
+      "truncated": false,
+      "captureFileHashVerified": true,
+      "schemaMetadataHashVerified": true,
+      "responseHashVerified": true,
+      "fullReplayAvailable": true,
+      "jsonSyntaxValid": true,
+      "counts": {
+        "pearls": 8,
+        "units": 17,
+        "edges": 6
+      },
+      "nativeSchemaValid": true,
+      "productionRequestHashVerified": true,
+      "productionSchemaHashVerified": true,
+      "productionOutcomeMatchesFrozen": true,
+      "schemaIssueCount": 0,
+      "schemaIssueCodes": [],
+      "missingInsightFields": 0,
+      "unexpectedKeyIssues": 0,
+      "invalidSourceReferences": 1,
+      "grounding": [
+        {
+          "index": 0,
+          "segmentId": 8,
+          "citedSegmentExists": true,
+          "quoteChars": 21,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 1,
+          "segmentId": 28,
+          "citedSegmentExists": true,
+          "quoteChars": 82,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 2,
+          "segmentId": 53,
+          "citedSegmentExists": true,
+          "quoteChars": 81,
+          "exact": false,
+          "otherExactSegmentIds": [
+            54
+          ]
+        },
+        {
+          "index": 3,
+          "segmentId": 67,
+          "citedSegmentExists": true,
+          "quoteChars": 88,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 4,
+          "segmentId": 63,
+          "citedSegmentExists": true,
+          "quoteChars": 66,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 5,
+          "segmentId": 119,
+          "citedSegmentExists": true,
+          "quoteChars": 39,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 6,
+          "segmentId": 94,
+          "citedSegmentExists": true,
+          "quoteChars": 53,
+          "exact": true,
+          "otherExactSegmentIds": []
+        },
+        {
+          "index": 7,
+          "segmentId": 133,
+          "citedSegmentExists": true,
+          "quoteChars": 67,
+          "exact": true,
+          "otherExactSegmentIds": []
+        }
+      ]
+    },
+    {
+      "caseId": "C1",
+      "callIndex": 3,
+      "chunkIndex": 1,
+      "failureKind": "invalid_evidence",
+      "captureSha256": "300f8760c8e0478eee0c7e22b18ce50368560bbf84b9f9e6b4d6f9310400cb40",
+      "responseSha256": "fdbb75cecbe099a773a33ff2c815b4a168ff775da565d828ebfd2a59fb65d449",
+      "schemaSha256": "24247668b163f8c839be02057613aaa41b4ff14495de8b4e572c1bee574ca0cd",
+      "capturedChars": 10267,
+      "originalChars": 10267,
+      "truncated": false,
+      "captureFileHashVerified": true,
+      "schemaMetadataHashVerified": true,
+      "responseHashVerified": true,
+      "fullReplayAvailable": true,
+      "jsonSyntaxValid": true,
+      "counts": {
+        "pearls": 2,
+        "units": 8,
+        "edges": 2
+      },
+      "nativeSchemaValid": true,
+      "productionRequestHashVerified": true,
+      "productionSchemaHashVerified": true,
+      "productionOutcomeMatchesFrozen": true,
+      "schemaIssueCount": 0,
+      "schemaIssueCodes": [],
+      "missingInsightFields": 0,
+      "unexpectedKeyIssues": 0,
+      "invalidSourceReferences": 1,
+      "grounding": [
+        {
+          "index": 0,
+          "segmentId": 134,
+          "citedSegmentExists": true,
+          "quoteChars": 67,
+          "exact": false,
+          "otherExactSegmentIds": [
+            133
+          ]
+        },
+        {
+          "index": 1,
+          "segmentId": 158,
+          "citedSegmentExists": true,
+          "quoteChars": 90,
+          "exact": true,
+          "otherExactSegmentIds": []
+        }
+      ]
+    }
+  ]
+}

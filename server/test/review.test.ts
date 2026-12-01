@@ -364,11 +364,69 @@ describe("buildReviewQueue — orphan dropping", () => {
     expect(result.state.cards["pearl:p1:60"]).toBeUndefined();
   });
 
-  it("still drops a bubble/unit card with reps > 0 as a normal orphan (the migration exception is pearl-only)", () => {
+  it("still drops a deleted bubble card with reps > 0", () => {
     const reviewed = { ...introduceCardState(NOW - DAY_MS), reps: 3, interval: 30 };
     const priorState: ReviewState = { version: 1, cards: { "bubble:p1:deleted": reviewed } };
     const result = buildReviewQueue([], priorState, NOW);
     expect(result.state.cards["bubble:p1:deleted"]).toBeUndefined();
+  });
+
+  it.each(["unit:p1:old-claim", "old-cluster::m0"])("preserves graded %s history without resurfacing an absent identity", (id) => {
+    const reviewed = gradeCardState(introduceCardState(NOW - 2 * DAY_MS), "good", NOW - 2 * DAY_MS);
+    const priorState: ReviewState = { version: 1, cards: { [id]: reviewed } };
+    const before = structuredClone(priorState);
+    const first = buildReviewQueue([], priorState, NOW);
+    const later = buildReviewQueue([], first.state, NOW + DAY_MS);
+    expect(later.state.cards[id]).toEqual(reviewed);
+    expect(later.dueCards).toEqual([]);
+    expect(later.counts).toEqual({ due: 0, new: 0, total: 0 });
+    expect(priorState).toEqual(before);
+  });
+
+  it.each(["unit:p1:old-claim", "old-cluster::m1"])("retains a failed first review of %s even with zero successful reps", (id) => {
+    const reviewed = gradeCardState(introduceCardState(NOW - DAY_MS), "again", NOW - DAY_MS);
+    expect(reviewed.reps).toBe(0);
+    expect(reviewed.lastGrade).toBe("again");
+    const result = buildReviewQueue([], { version: 1, cards: { [id]: reviewed } }, NOW);
+    expect(result.state.cards[id]).toEqual(reviewed);
+    expect(result.dueCards).toEqual([]);
+  });
+
+  it("still prunes untouched unit/member schedules and deleted notes with member-like suffixes", () => {
+    const untouched = introduceCardState(NOW - DAY_MS);
+    const reviewed = gradeCardState(untouched, "good", NOW - DAY_MS);
+    const result = buildReviewQueue([], { version: 1, cards: {
+      "unit:p1:untouched": untouched,
+      "untouched-cluster::m0": untouched,
+      "bubble:p1:deleted::m0": reviewed,
+    } }, NOW);
+    expect(result.state.cards).toEqual({});
+  });
+
+  it("requires fresh attestation for a new claim ID and never copies the old schedule to it", () => {
+    const project = baseProject();
+    const oldUnit = unit({ id: "mixture" });
+    const newUnit = unit({ id: "mixture-new-condition-hash", body: "Only in the stated warm-room condition." });
+    const oldCardId = `unit:${project.id}:${oldUnit.id}`;
+    const newCardId = `unit:${project.id}:${newUnit.id}`;
+    const reviewed = gradeCardState(introduceCardState(NOW - 2 * DAY_MS), "good", NOW - 2 * DAY_MS);
+    const priorState: ReviewState = { version: 1, cards: { [oldCardId]: reviewed } };
+    const attestations: AttestationsFile = { [oldUnit.id]: { status: "attested", userTake: "My earlier take", at: "2026-01-01T00:00:00Z" } };
+    const nextAnalysis = analysis({ version: 3, units: [newUnit], pearls: [] });
+    const unreviewedVariant = deriveLiveCards(project, [], nextAnalysis, true, attestations);
+    expect(unreviewedVariant).toEqual([]);
+    const retained = buildReviewQueue(unreviewedVariant, priorState, NOW);
+    expect(retained.state.cards[oldCardId]).toEqual(reviewed);
+    expect(retained.state.cards[newCardId]).toBeUndefined();
+    expect(attestations[newUnit.id]).toBeUndefined();
+
+    const nowAttested = { ...attestations, [newUnit.id]: { status: "attested" as const, at: "2026-07-15T12:00:00Z" } };
+    const newCards = deriveLiveCards(project, [], nextAnalysis, true, nowAttested);
+    const result = buildReviewQueue(newCards, retained.state, NOW);
+    expect(result.state.cards[oldCardId]).toEqual(reviewed);
+    expect(result.state.cards[newCardId]).toEqual(introduceCardState(NOW));
+    expect(result.dueCards.map((item) => item.id)).toEqual([newCardId]);
+    expect(result.dueCards[0]).toMatchObject({ userTake: null });
   });
 });
 

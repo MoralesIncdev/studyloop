@@ -390,7 +390,7 @@ export interface ReviewQueueCounts {
 }
 
 export interface BuildReviewQueueResult {
-  /** Updated review state — orphans dropped, newly-introduced cards added. Caller persists this. */
+  /** Updated state — unused orphans dropped, reviewed analysis history retained, new cards added. Caller persists this. */
   state: ReviewState;
   dueCards: ReviewCard[];
   counts: ReviewQueueCounts;
@@ -412,6 +412,12 @@ export interface BuildReviewQueueResult {
  *   counting toward `masteryCount` if it graduated. A never-graded pearl
  *   (`reps === 0` — introduced by the old ungated behavior but never
  *   actually answered) has no progress to protect and is dropped normally.
+ * - Analysis identity changes: reviewed unit and cluster-member schedules
+ *   also survive after their IDs disappear. A failed first answer counts as
+ *   review history even with zero successful reps (`lastGrade !== null`).
+ *   Retention never makes a card live or transfers attestation/history to a
+ *   new claim variant; only exact IDs in liveCards can resurface. Untouched
+ *   analysis cards and deleted learner bubble/note cards remain prunable.
  * - New-card introduction: any live card not yet tracked is introduced (due
  *   immediately) up to `dailyCap` remaining for today (SPEC: "capped at 20
  *   new/day"); cards beyond the cap are simply left untracked and
@@ -438,14 +444,19 @@ export function buildReviewQueue(
 ): BuildReviewQueueResult {
   const liveIds = new Set(liveCards.map((c) => c.id));
 
-  // Orphan dropping (with the pearl-gating migration exception above).
+  // Keep genuine analysis review history without treating old identities as
+  // live or copying it to new variants. Cluster IDs have no project prefix:
+  // deriveLiveCards emits `<unitId>::m<index>`; production unit IDs contain no
+  // colons. Do not accidentally retain deleted bubble IDs with a similar tail.
   const cards: Record<string, ReviewCardState> = {};
   for (const [id, cardState] of Object.entries(priorState.cards)) {
     if (liveIds.has(id)) {
       cards[id] = cardState;
       continue;
     }
-    if (id.startsWith("pearl:") && cardState.reps > 0) {
+    const isUnitOrMember = id.startsWith("unit:") || /^[^:]+::m(?:0|[1-9]\d*)$/.test(id);
+    const hasReviewHistory = cardState.reps > 0 || cardState.lastGrade !== null;
+    if ((id.startsWith("pearl:") && cardState.reps > 0) || (isUnitOrMember && hasReviewHistory)) {
       cards[id] = cardState;
     }
   }

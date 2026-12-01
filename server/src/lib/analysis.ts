@@ -27,6 +27,10 @@ import crypto from "node:crypto";
 import { createStructuredCaller, type ProviderAuth, type StructuredLLMCaller } from "./providers.js";
 import { z } from "zod";
 import { EXTRACTION_FIDELITY_PROMPT, SYNTHESIS_FIDELITY_PROMPT } from "./analysisFidelity.js";
+import { createPearlCandidates, groundPearls, materializePearlSelection, type PearlCandidate, type SourceSegmentReference } from "./analysisProvenance.js";
+import { buildLensChunkJsonSchema, captureFailedVisibleResponse, type AnalysisResponseStage, type FailedVisibleResponseSink } from "./analysisWire.js";
+import { mergeAnalysisChunks, AnalysisUnitMergeError, type AnalysisChunkResult } from "./analysisUnitMerge.js";
+import { assertAnalysisEvidence, AnalysisEvidenceError } from "./analysisEvidence.js";
 import { formatTimestamp } from "./time.js";
 import { DomainSchema, type Domain, type Lens } from "./models.js";
 import { generateAndPersistLens, listLensesOrFallback, resolveLensOrGeneric, type LensGenerationLLMClient } from "./lenses.js";
@@ -51,6 +55,8 @@ export const PearlSchema = z.object({
   unitId: z.string().optional(),
   /** ANLZ-02 — this pearl's insight states more than this segment's transcript/slide text actually says (self-reported by the chunk model, same field/semantics as AnalysisUnit's enrichment). Optional (not `.default(false)`) because PearlSchema is also v2's ChunkPearlSchema, shared by ~61 existing pearl literals across 22 files — absent means not flagged, never `false`. */
   enrichment: z.boolean().optional(),
+  /** Native v3 provenance; absent on legacy persisted pearls and trusted injected clients. */
+  sourceAnchor: z.object({ segmentId: z.number().int().nonnegative(), quote: z.string().min(1) }).optional(),
 });
 export type Pearl = z.infer<typeof PearlSchema>;
 
@@ -318,7 +324,7 @@ export const AnalysisCompletenessSchema = z.object({
     index: z.number().int().nonnegative(),
     startSec: z.number().finite().nonnegative(),
     endSec: z.number().finite().nonnegative(),
-    reason: z.enum(["refusal", "max_tokens", "parse_error"]),
+    reason: z.enum(["refusal", "max_tokens", "parse_error", "invalid_evidence"]),
   })),
 }).superRefine((value, ctx) => {
   if (value.successfulChunks + value.skippedChunks.length !== value.plannedChunks
@@ -383,6 +389,8 @@ export interface TranscriptChunk {
   endSec: number;
   /** Segment texts joined with inline [mm:ss] timestamp prefixes, for the chunk prompt. */
   text: string;
+  /** Exact input segments, identified by their index in the complete effective transcript. */
+  sourceSegments?: SourceSegmentReference[];
 }
 
 /**
@@ -406,6 +414,7 @@ export function chunkTranscript(
   }
   const stride = windowSeconds - overlapSeconds;
   const totalEnd = Math.max(...segments.map((s) => s.end));
+  const referencedSegments = segments.map((s, segmentId) => ({ segmentId, start: s.start, end: s.end, text: s.text }));
 
   const chunks: TranscriptChunk[] = [];
   let windowStart = 0;
@@ -413,10 +422,10 @@ export function chunkTranscript(
   // Bounded by totalEnd/stride — always terminates for a positive stride.
   for (;;) {
     const windowEnd = Math.min(windowStart + windowSeconds, totalEnd);
-    const inWindow = segments.filter((s) => s.start < windowEnd && s.end > windowStart);
+    const inWindow = referencedSegments.filter((s) => s.start < windowEnd && s.end > windowStart);
     if (inWindow.length > 0) {
       const text = inWindow.map((s) => `[${formatTimestamp(s.start)}] ${s.text}`).join("\n");
-      chunks.push({ index, startSec: windowStart, endSec: windowEnd, text });
+      chunks.push({ index, startSec: windowStart, endSec: windowEnd, text, sourceSegments: inWindow });
       index++;
     }
     if (windowEnd >= totalEnd) break;
@@ -647,6 +656,19 @@ const MergeV3ResultSchema = z.object({
 });
 export type MergeV3Result = z.infer<typeof MergeV3ResultSchema>;
 
+// Native model wire shapes are stricter than legacy persisted/injected shapes.
+// A pearl's timestamp is resolved by the host, never supplied by the model.
+const NativeChunkPearlV3Schema = ChunkPearlV3Schema.omit({ t: true, sourceAnchor: true, unitId: true }).extend({
+  segmentId: z.number().int().nonnegative(),
+  quote: z.string().min(1),
+  enrichment: z.boolean(),
+}).strict();
+const NativeChunkV3ResultSchema = ChunkV3ResultSchema.extend({ pearls: z.array(NativeChunkPearlV3Schema) });
+const ReferencedMergeV3ResultSchema = z.object({
+  selections: z.array(z.object({ id: z.string(), importance: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).strict()),
+  themes: z.array(z.object({ titleId: z.string(), pearlIds: z.array(z.string()).min(1) }).strict()).max(6),
+}).strict();
+
 /**
  * Phase 9 "Lens autogeneration for unknown subjects": `noneFit`/`subject` are
  * OPTIONAL on this zod schema (not `.default()`-ed, genuinely absent-able) —
@@ -777,22 +799,16 @@ const CHUNK_V3_JSON_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          t: { type: "number" },
+          segmentId: { type: "integer", minimum: 0 },
+          quote: { type: "string", minLength: 1 },
           label: { type: "string" },
           insight: { type: "string" },
           importance: { type: "integer", enum: [1, 2, 3] },
           unitLabel: { type: "string" },
-          // ANLZ-02: required at the wire level for the same reason as the
-          // units block's enrichment field above — structured-output
-          // json_schema mode wants every property present; false is the
-          // not-flagged value. MERGE_V3_JSON_SCHEMA aliases this same pearls
-          // object below, so the merge call gets this property for free —
-          // which is exactly why the merge PROMPT must explain it too (see
-          // buildMergeV3UserPrompt/MERGE_V3_SYSTEM_PROMPT), since a required
-          // wire property the prompt never mentions gets filled arbitrarily.
+          // Required on native extraction; synthesis cannot rewrite this flag.
           enrichment: { type: "boolean" },
         },
-        required: ["t", "label", "insight", "importance", "unitLabel", "enrichment"],
+        required: ["segmentId", "quote", "label", "insight", "importance", "unitLabel", "enrichment"],
         additionalProperties: false,
       },
     },
@@ -878,10 +894,26 @@ const CHUNK_V3_JSON_SCHEMA = {
 const MERGE_V3_JSON_SCHEMA = {
   type: "object",
   properties: {
-    pearls: CHUNK_V3_JSON_SCHEMA.properties.pearls,
-    themes: MERGE_JSON_SCHEMA.properties.themes,
+    selections: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: { type: "string" }, importance: { type: "integer", enum: [1, 2, 3] } },
+        required: ["id", "importance"],
+        additionalProperties: false,
+      },
+    },
+    themes: {
+      type: "array", maxItems: 6,
+      items: {
+        type: "object",
+        properties: { titleId: { type: "string" }, pearlIds: { type: "array", minItems: 1, items: { type: "string" } } },
+        required: ["titleId", "pearlIds"],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ["pearls", "themes"],
+  required: ["selections", "themes"],
   additionalProperties: false,
 } as const;
 
@@ -901,6 +933,18 @@ function buildChunkUserPrompt(chunk: TranscriptChunk): string {
     "Transcript for this segment (each line prefixed with its timestamp):",
     "",
     chunk.text,
+  ].join("\n");
+}
+
+function buildChunkV3UserPrompt(chunk: TranscriptChunk): string {
+  if (!chunk.sourceSegments) {
+    return `${buildChunkUserPrompt(chunk)}\nNo source segment IDs were supplied. Return an empty pearls array.`;
+  }
+  return [
+    `This segment covers ${formatTimestamp(chunk.startSec)}–${formatTimestamp(chunk.endSec)} of the video (${chunk.startSec}s–${chunk.endSec}s).`,
+    "Transcript lines include the global segmentId and exact start in seconds. Cite a pearl's segmentId and a verbatim quote from that same line:",
+    "",
+    ...chunk.sourceSegments.map(segment => `[segmentId=${segment.segmentId}; t=${segment.start}s] ${segment.text}`),
   ].join("\n");
 }
 
@@ -947,19 +991,19 @@ function buildRouterUserPrompt(sampleText: string): string {
 /**
  * PEDAGOGY §2 "domain lenses are prompt modules, not separate engines" — one
  * paragraph of emphasis (the lens's own `unitTypeEmphasis`, verbatim) appended
- * to the shared v3 chunk system prompt. The JSON schema stays identical
- * across lenses (CHUNK_V3_JSON_SCHEMA); only this text changes which unit
- * types/edge types/overlay fields the model reaches for.
+ * to the shared v3 chunk system prompt. The universal unit spine stays fixed;
+ * the wire overlay schema includes only this lens's supported keys.
  */
 function buildChunkV3SystemPrompt(lens: Lens, slideContext?: string): string {
   return `You are analyzing one segment of an instructional video's transcript to help a learner study it later. The subject matter could be anything — cooking, martial arts, software, history, music theory, a lecture — extract what is actually being taught in THIS segment, never assume a fixed domain or template beyond the lens noted below.
 
 Extract:
-- "pearls": specific, memorable insights worth remembering, each anchored to the timestamp (in seconds) where it's said. A label under 60 characters, a 1-3 sentence insight, an importance rating (3 = critical/central point, 2 = useful supporting point, 1 = minor/incidental detail), "unitLabel": the exact label of the unit below this pearl illustrates, or "" if none fits, and "enrichment": true when the insight states more than THIS segment's transcript or supplied slide text actually says, false when the insight is carried by what was said at that timestamp.
+- "pearls": specific, memorable insights worth remembering. Each pearl must contain exactly these JSON properties: "segmentId", "quote", "label", "insight", "importance", "unitLabel", "enrichment". Include every property and no other properties. "quote" is one nonempty, unbroken verbatim span from a supplied transcript line supporting the insight. Copy "segmentId" from THAT SAME line, never an adjacent line. Do not output a timestamp; the host uses that exact segment's start. "label" is under 60 characters. "insight" is a required 1-3 sentence takeaway grounded in the cited text; it is separate from the required verbatim evidence in "quote", so providing "quote" does not replace "insight". "importance" is 3 for a critical/central point, 2 for a useful supporting point, or 1 for a minor/incidental detail. "unitLabel" is the exact label of the unit below this pearl illustrates, or "" if none fits. "enrichment" is true when the insight states more than the cited transcript text actually says, false when supported. Omit a pearl without transcript evidence, including a slide-only claim.
 - "units": typed knowledge units on a universal spine — each is exactly one of CLAIM (an assertion), MECHANISM (how/why something works), PROCEDURE (an ordered how-to), EXAMPLE (a concrete instance), BOUNDARY (a limit, exception, or "this doesn't apply when…"), CLUSTER (a parent concept covering 3 or more closely-related atomic facts — e.g. "side effects of metoprolol" listing bradycardia, hypotension, fatigue, etc. as separate facts), DOSAGE (a medication amount/frequency), CONTRAINDICATION (when NOT to do/give something), LAB_VALUE (a normal/abnormal test range or result), or PRIORITIZATION ("what do you do first" judgment material). Each unit has a short "label" (used to link edges/pearls to it — keep it stable and specific, not a generic phrase), a 1-2 sentence "summary", a longer markdown "body", one or more "anchors" (each an exact "quote" — one unbroken run of words copied verbatim from a single contiguous span of the transcript, never two separate spans joined together — plus its timestamp "t" in seconds, copied from the timestamp prefix of the transcript line that exact wording came from), a "confidence" 0-1 for how clearly the transcript supports this unit as extracted, an "overlay" object of domain-specific structured fields (which ones to fill in is named by the lens below — leave the rest as "" or []), "threshold": true only when this unit is a transformative/integrative/troublesome idea — one that later material genuinely depends on understanding, a concept that "unlocks" the rest of the video once grasped (most units are NOT threshold — false otherwise), "evidence": one of "transcript" (default — this unit's content came from what was actually stated in the supplied transcript), "slides" (this unit's content came primarily from the supplementary slide-deck text below, not something actually said), or "both" — use "transcript" unless slide deck text was supplied below AND plausibly contributed to this specific unit, "enrichment": true when this unit's summary, body, or CLUSTER member bodies state more than THIS segment's transcript or supplied slide text actually says (canonical case: the speaker name-drops a term and you supply the definition), false when every claim is backed by the anchored quotes, and "members": for a CLUSTER unit ONLY, 2 to 12 objects each with its own short "label" (the specific fact, e.g. "Bradycardia"), a 1-2 sentence "body" (that fact alone, phrased so it stands on its own as a flashcard answer), and "anchorSec" (seconds — reuse this unit's own anchor time if you have nothing more precise); for every non-CLUSTER unit, "members" MUST be an empty array. IMPORTANT: whenever the transcript states 3 or more closely-related atomic facts under one shared parent concept, emit ONE CLUSTER unit with those facts as members rather than 3+ separate CLAIM units for the same facts — this is what lets a learner attest the parent concept once instead of restating every fact individually. Use individual CLAIM (or other) units as usual for anything that isn't part of such a group.
 - "edges": relationships between two units you extracted THIS segment — "sourceLabel"/"targetLabel" must exactly match "label" fields above, "type" is one of REQUIRES (source requires target as a prerequisite), PART_OF (source is part of target), EXAMPLE_OF (source is an example of target), or PROCEDURE_STEP (source is the step before target in the same procedure), plus the supporting "quote" (the same one-unbroken-run rule as unit anchors above — never two separate spans joined together) and a "confidence" 0-1. Only emit edges between two units both present in this same segment's "units" list.
 
 ${lens.unitTypeEmphasis}
+Only include overlay keys listed in this request's JSON schema. Leave an unsupported value empty within that set; omit every other key. A lens with no overlay properties uses {}.
 ${slideContext ? `\nThe learner also attached a slide deck (PDF) alongside this video. ${slideContext}\n` : ""}
 Every summary, body, and CLUSTER member body must be grounded in what THIS segment's transcript (or the supplied slide text) actually says — never import definitions, expansions, or facts from your own outside knowledge, even when you are confident they are correct. If the speaker only name-drops a term without explaining it, record that it was mentioned rather than supplying the missing explanation yourself. If you genuinely cannot describe the unit without going past what this segment states, set "enrichment" to true on that unit instead of letting the addition read as lecture-derived — this is the fallback for when grounding truly runs out, not a licence to enrich freely.
 Every timestamp you output MUST fall within this segment's own time range — never extrapolate a timestamp from outside what you were given. An anchor or edge timestamp must be copied from the timestamp prefix of the transcript line the quote's wording was actually taken from, never estimated or inferred. If the same fact is stated more than once in this segment, the timestamp and the wording you use must both come from that SAME occurrence — never the wording of one occurrence paired with the timestamp of another. Every anchor quote and every edge quote must be one unbroken run of words copied from the transcript lines as given, never two separated spans joined together (e.g. with "..."). If the segment has little of substance, return short (or empty) arrays rather than inventing content.
@@ -967,22 +1011,22 @@ Every timestamp you output MUST fall within this segment's own time range — ne
 ${EXTRACTION_FIDELITY_PROMPT}`;
 }
 
-function buildMergeV3UserPrompt(pearls: readonly ChunkPearlV3[]): string {
+function buildMergeV3UserPrompt(candidates: readonly PearlCandidate<ChunkPearlV3>[]): string {
   return [
-    "Collected pearls (JSON, possibly containing near-duplicates from overlapping segments — each may carry a unitLabel field; copy it through unchanged on whichever merged pearl you keep. Each also carries an \"enrichment\" flag; when you merge two near-identical pearls and either was flagged true, the kept pearl stays flagged true.):",
-    JSON.stringify(pearls),
+    "Distinct source pearls (JSON). Select every ID exactly once. Only importance and theme grouping are editable:",
+    JSON.stringify(candidates.map(({ id, pearl }) => ({ id, ...pearl }))),
   ].join("\n");
 }
 
-const MERGE_V3_SYSTEM_PROMPT = `You are merging pearls collected from multiple overlapping segments of ONE instructional video's transcript into a single coherent set. The segments overlap by design, so the same insight may appear more than once — merge/deduplicate near-identical pearls rather than listing them twice (keep the more precise or earlier timestamp, and preserve a non-empty "unitLabel" field from whichever duplicate has one, and preserve the "enrichment" flag from whichever duplicate carried it true).
+const MERGE_V3_SYSTEM_PROMPT = `Rank and group the supplied source pearls using references only. Exact duplicates of the same source and context have already been removed by the host. Return "selections": one {"id", "importance"} for EVERY supplied ID exactly once, with importance 1–3. Do not omit, duplicate, invent, or merge IDs. Do not return replacement text, timestamps, links, evidence, or flags.
 
-Re-rank "importance" (1-3) within the collected notes. Identify 0-6 themes supported by those notes; return fewer or none when evidence is sparse. Notes may cover only part of the video. Consolidate what they establish without inventing new pearls or claims.
+Return "themes": 0–6 groups {"titleId", "pearlIds"}. Use only supplied IDs; each group's pearlIds must be nonempty and unique and include its titleId. Choose a titleId whose existing label fits the whole group. The host uses that original label as the title and joins the exact original insights as the body. Return no free prose. Notes may cover only part of the video; return fewer groups or [] when no coherent theme is supported.
 
 ${SYNTHESIS_FIDELITY_PROMPT}`;
 
 // --- Injectable LLM client abstraction ---------------------------------------
 
-export type AnalysisSkipReason = "refusal" | "max_tokens" | "parse_error";
+export type AnalysisSkipReason = "refusal" | "max_tokens" | "parse_error" | "invalid_evidence";
 
 export type AnalysisOutcome<T> =
   | { kind: "ok"; data: T }
@@ -1027,6 +1071,11 @@ export const ANALYSIS_MAX_TOKENS = 16000;
  * embedded in the prompt. The zod safeParse below stays the real validation
  * gate regardless of provider.
  */
+export interface LLMAnalysisClientOptions {
+  /** Explicit private diagnostic sink. Normal application construction leaves this disabled. */
+  onFailedVisibleResponse?: FailedVisibleResponseSink;
+}
+
 export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3 {
   /**
    * Phase 5 "Lens registry": `dataDir` resolves the lens registry once at
@@ -1036,7 +1085,8 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
    */
   constructor(
     private readonly caller: StructuredLLMCaller,
-    private readonly dataDir: string = ""
+    private readonly dataDir: string = "",
+    private readonly options: LLMAnalysisClientOptions = {}
   ) {}
 
   private async runStructured<T>(
@@ -1045,19 +1095,22 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
     schema: z.ZodType<T>,
     jsonSchema: Record<string, unknown>,
     model: string,
-    maxTokens: number = ANALYSIS_MAX_TOKENS
+    maxTokens: number = ANALYSIS_MAX_TOKENS,
+    stage: AnalysisResponseStage = "chunk"
   ): Promise<AnalysisOutcome<T>> {
     const result = await this.caller.call({ system, userPrompt, jsonSchema, model, maxTokens });
     if (result.kind === "skipped") return result;
     let raw: unknown;
     try {
       raw = JSON.parse(result.text);
-    } catch (err) {
-      return { kind: "skipped", reason: "parse_error", detail: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}` };
+    } catch {
+      await captureFailedVisibleResponse({ stage, failureKind: "json_syntax", parserInputText: result.text, jsonSchema }, this.options.onFailedVisibleResponse);
+      return { kind: "skipped", reason: "parse_error", detail: "Invalid JSON syntax" };
     }
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
-      return { kind: "skipped", reason: "parse_error", detail: parsed.error.message };
+      await captureFailedVisibleResponse({ stage, failureKind: "schema_validation", parserInputText: result.text, jsonSchema }, this.options.onFailedVisibleResponse);
+      return { kind: "skipped", reason: "parse_error", detail: `JSON response did not match the expected schema (${parsed.error.issues.length} issue(s))` };
     }
     return { kind: "ok", data: parsed.data };
   }
@@ -1067,7 +1120,7 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
   }
 
   async runMerge(pearls: readonly ChunkPearl[], concepts: readonly ChunkConcept[], model: string): Promise<AnalysisOutcome<MergeResult>> {
-    return this.runStructured(MERGE_SYSTEM_PROMPT, buildMergeUserPrompt(pearls, concepts), MergeResultSchema, MERGE_JSON_SCHEMA, model);
+    return this.runStructured(MERGE_SYSTEM_PROMPT, buildMergeUserPrompt(pearls, concepts), MergeResultSchema, MERGE_JSON_SCHEMA, model, ANALYSIS_MAX_TOKENS, "merge");
   }
 
   // --- V3-B B1: typed-spine methods -----------------------------------------
@@ -1080,23 +1133,37 @@ export class LLMAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV3
       ROUTER_RESULT_SCHEMA,
       buildRouterJsonSchema(lenses.map((l) => l.id)),
       model,
-      ROUTER_MAX_TOKENS
+      ROUTER_MAX_TOKENS,
+      "router"
     );
   }
 
   async runChunkV3(chunk: TranscriptChunk, domain: Domain, model: string, slideContext?: string): Promise<AnalysisOutcome<ChunkV3Result>> {
     const lens = resolveLensOrGeneric(this.dataDir, domain);
-    return this.runStructured(
+    const result = await this.runStructured(
       buildChunkV3SystemPrompt(lens, slideContext),
-      buildChunkUserPrompt(chunk),
-      ChunkV3ResultSchema,
-      CHUNK_V3_JSON_SCHEMA,
+      buildChunkV3UserPrompt(chunk),
+      NativeChunkV3ResultSchema,
+      buildLensChunkJsonSchema(CHUNK_V3_JSON_SCHEMA, lens.overlayFields),
       model
     );
+    if (result.kind !== "ok") return result;
+    try {
+      return { kind: "ok", data: { ...result.data, pearls: groundPearls(result.data.pearls, chunk.sourceSegments) } };
+    } catch {
+      return { kind: "skipped", reason: "invalid_evidence", detail: "Pearl segment reference or verbatim quote did not match the supplied source" };
+    }
   }
 
   async runMergeV3(pearls: readonly ChunkPearlV3[], model: string): Promise<AnalysisOutcome<MergeV3Result>> {
-    return this.runStructured(MERGE_V3_SYSTEM_PROMPT, buildMergeV3UserPrompt(pearls), MergeV3ResultSchema, MERGE_V3_JSON_SCHEMA, model);
+    const candidates = createPearlCandidates(pearls);
+    const result = await this.runStructured(MERGE_V3_SYSTEM_PROMPT, buildMergeV3UserPrompt(candidates), ReferencedMergeV3ResultSchema, MERGE_V3_JSON_SCHEMA, model, ANALYSIS_MAX_TOKENS, "merge");
+    if (result.kind !== "ok") return result;
+    try {
+      return { kind: "ok", data: materializePearlSelection(candidates, result.data.selections, result.data.themes) };
+    } catch {
+      return { kind: "skipped", reason: "invalid_evidence", detail: "Synthesis references must cover every distinct source pearl exactly once and use valid theme references" };
+    }
   }
 }
 
@@ -1338,33 +1405,11 @@ export class FakeAnalysisClient implements AnalysisLLMClient, AnalysisLLMClientV
   }
 
   async runMergeV3(pearls: readonly ChunkPearlV3[], _model?: string): Promise<AnalysisOutcome<MergeV3Result>> {
-    const dedupedPearls = new Map<string, ChunkPearlV3>();
-    for (const p of pearls) {
-      const key = p.label;
-      const existing = dedupedPearls.get(key);
-      // ANLZ-02: OR the enrichment flag across the dedupe group — a flagged
-      // duplicate must not lose its signal purely because another duplicate
-      // under the same label had an earlier timestamp and won the survivor
-      // slot. Mirrors the copy-through-and-OR rule the real merge prompt is
-      // told to follow.
-      const orEnrichment: true | undefined = existing?.enrichment || p.enrichment ? true : undefined;
-      if (!existing || p.t < existing.t) {
-        dedupedPearls.set(key, { ...p, enrichment: orEnrichment });
-      } else {
-        dedupedPearls.set(key, { ...existing, enrichment: orEnrichment });
-      }
-    }
+    const candidates = createPearlCandidates(pearls);
     return {
       kind: "ok",
-      data: {
-        pearls: [...dedupedPearls.values()].sort((a, b) => a.t - b.t),
-        themes: [
-          {
-            title: "Overarching theme",
-            body: "A synthesized, whole-video takeaway drawn from the pearls above.",
-          },
-        ],
-      },
+      data: materializePearlSelection(candidates, candidates.map(({ id, pearl }) => ({ id, importance: pearl.importance })),
+        candidates.length ? [{ titleId: candidates[0].id, pearlIds: [candidates[0].id] }] : []),
     };
   }
 }
@@ -2008,9 +2053,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     }
   }
 
-  const collectedPearls: ChunkPearlV3[] = [];
-  const collectedUnits: ChunkUnitRaw[] = [];
-  const collectedEdges: ChunkEdgeRaw[] = [];
+  const collectedChunks: AnalysisChunkResult[] = [];
   let succeeded = 0;
   const skippedDetails: string[] = [];
   const skippedChunks: z.infer<typeof AnalysisCompletenessSchema>["skippedChunks"] = [];
@@ -2028,9 +2071,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     const outcome = await params.client.runChunkV3(chunk, domain, params.model, slideContext);
     if (outcome.kind === "ok") {
       succeeded++;
-      collectedPearls.push(...outcome.data.pearls);
-      collectedUnits.push(...outcome.data.units);
-      collectedEdges.push(...outcome.data.edges);
+      collectedChunks.push({ chunk, result: outcome.data });
     } else {
       const warning = `chunk ${i} (${formatTimestamp(chunk.startSec)}–${formatTimestamp(chunk.endSec)}) skipped: ${outcome.reason} — ${outcome.detail}`;
       skippedDetails.push(warning);
@@ -2048,18 +2089,23 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     );
   }
 
-  const fingerprintUnits = mergeUnitsByFingerprint(collectedUnits);
-  const { units: dedupedUnits, aliases } = dedupeNearDuplicateUnits(fingerprintUnits);
+  // Never splice fields or infer same-claim identity from similar labels.
+  // Links resolve inside their original chunk before exact variants coalesce.
+  let sourceMerge: ReturnType<typeof mergeAnalysisChunks>;
+  try {
+    sourceMerge = mergeAnalysisChunks(collectedChunks, params.segments);
+  } catch (error) {
+    if (error instanceof AnalysisUnitMergeError) throw new AnalysisRunError(error.message);
+    throw error;
+  }
   // Overlay scrub uses the SAME lens resolution the chunk prompts used, so
   // the fields kept are exactly the fields the lens told the model to fill.
   const analysisLens = resolveLensOrGeneric(params.dataDir ?? "", domain);
-  const mergedUnits = scrubOverlayToLens(dedupedUnits, new Set(analysisLens.overlayFields.map((f) => f.key)));
-  // Edges/pearls were collected against raw labels: resolve them in the
-  // PRE-dedupe id space, then remap absorbed ids to their survivors.
-  const knownUnitIds = new Set(fingerprintUnits.map((u) => u.id));
-  const mergedEdges = remapEdgeAliases(mergeEdgesByFingerprint(collectedEdges, fingerprintUnits), aliases);
+  const mergedUnits = scrubOverlayToLens(sourceMerge.units, new Set(analysisLens.overlayFields.map((f) => f.key)));
+  const knownUnitIds = new Set(mergedUnits.map((u) => u.id));
+  const mergedEdges = sourceMerge.edges;
 
-  const merge = await params.client.runMergeV3(collectedPearls, params.model);
+  const merge = await params.client.runMergeV3(sourceMerge.pearls, params.model);
   if (merge.kind !== "ok") {
     throw new AnalysisRunError(`Merge pass failed (${merge.reason}): ${merge.detail}`);
   }
@@ -2072,11 +2118,12 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
       label: p.label,
       insight: p.insight,
       importance: p.importance,
-      unitId: resolved ? (aliases.get(resolved) ?? resolved) : undefined,
+      unitId: resolved,
       // ANLZ-02: field-by-field rebuild — a field not named here is silently
       // discarded even though it validated at the wire and survived the
       // merge call. undefined (not false) when the merge omitted it.
       enrichment: p.enrichment ? true : undefined,
+      sourceAnchor: p.sourceAnchor,
     };
   });
 
@@ -2085,11 +2132,10 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
   // its own quote really occurs in the (F-09-deduped) caption stream
   // `params.segments` already holds, using the same matching machinery
   // `verifyAnchors` will later judge it against (D-03's oracle is not
-  // tuned, it is satisfied). Runs ONCE, here, after both units (post-
-  // dedupe/scrub) and pearls (post-alias resolution) have their final ids —
-  // pearl correction needs each pearl's OWN linked unit's corrected anchor
-  // position, and `finalPearlsPreCorrection` is the first point a pearl's
-  // `unitId` exists in the post-alias id space. Deliberately takes only
+  // tuned, it is satisfied). Runs ONCE after exact variant merging and lens
+  // scrubbing. Native pearls already have exact cited segment times; legacy
+  // pearls without sourceAnchor retain the existing linked-unit fallback.
+  // The final evidence gate also verifies every new sourceAnchor. Takes only
   // `mergedUnits`/`finalPearlsPreCorrection` and `params.segments` — no
   // chunk index, no chunk count, no window bounds — so it cannot special-
   // case a chunk even by accident (RESEARCH's Open Question 1 was never
@@ -2111,7 +2157,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
 
   logAnchorCorrectionSummary(corrections, unresolved, pearlCorrections, unresolvedPearls);
 
-  return {
+  const analysis: Analysis = {
     generatedAt: new Date().toISOString(),
     model: params.model,
     version: 3,
@@ -2124,6 +2170,13 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     units: correctedUnits,
     edges: mergedEdges,
   };
+  try {
+    assertAnalysisEvidence(analysis, params.segments);
+  } catch (error) {
+    if (error instanceof AnalysisEvidenceError) throw new AnalysisRunError(error.message);
+    throw error;
+  }
+  return analysis;
 }
 
 /**

@@ -1,0 +1,42 @@
+[
+  {
+    "caseId": "P1",
+    "analysisSha256": "080175abe0c5b2edece077a832c99fa95fcfffa3ffa5a72fce88ef78821d52f6",
+    "captionsSha256": "f75b7f2db7476dad5f9278e1f33e4496a3ce49b601979b92708fec053f6ba945",
+    "gate": "PASS",
+    "counts": {},
+    "meaning": "offline final-output mechanical replay only; no new generation or semantic acceptance"
+  },
+  {
+    "caseId": "P2",
+    "analysisSha256": "3ab6b863f1230beb1de95cf1d69aa7a8020809de6b97b925b9989e6eba4808e6",
+    "captionsSha256": "909d1f64ef8fe9fbd8706e8d0f7f744c1f26b62866d14d781f5090ab32d908ef",
+    "gate": "REJECT",
+    "counts": {
+      "quoteNotFound": 1,
+      "timeDrift": 0,
+      "timestampOutOfRange": 1,
+      "unanchoredTranscriptUnits": 0,
+      "invalidSourceAnchors": 0,
+      "duplicatePearlTimes": 0,
+      "invalidMemberTimes": 0
+    },
+    "meaning": "offline final-output mechanical replay only; no new generation or semantic acceptance"
+  },
+  {
+    "caseId": "P3",
+    "analysisSha256": "5fe75546a423acc3350a721b0b3e95572a6ce0c2126499e56fb53f0aa5be12e1",
+    "captionsSha256": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6",
+    "gate": "PASS",
+    "counts": {},
+    "meaning": "offline final-output mechanical replay only; no new generation or semantic acceptance"
+  },
+  {
+    "caseId": "C1",
+    "analysisSha256": "e56cfec58624676a9d0ad1b0dfbd5641e99109cbb856b91fa7a524a95123e108",
+    "captionsSha256": "3458cdd315177681ff6ec63064e83a2feb3b076bf9108135b740b5300c6d4b0e",
+    "gate": "PASS",
+    "counts": {},
+    "meaning": "offline final-output mechanical replay only; no new generation or semantic acceptance"
+  }
+]

@@ -1,0 +1,44 @@
+{
+  "caseId": "P1",
+  "applicationCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "scope": "rejected extraction responses only; no persisted analysis; no semantic acceptance or fresh holdout credit",
+  "counts": {
+    "rejectedChunks": 1,
+    "unitsInspected": 11,
+    "pearlsInspected": 7,
+    "edgesInspected": 3,
+    "themesInspected": 0
+  },
+  "acceptedOutput": false,
+  "semanticAcceptance": false,
+  "coverageScore": null,
+  "coverageReason": "No application-accepted output. Captured rejected text is diagnostic evidence, not available teaching.",
+  "resultSha256": "b1b6ccfe14e0523800782ec81e963d5406ed8c54bfda96ed44583d7312d1d843",
+  "privateReviewSha256": "6358bf739266ea47a12ca6c3c22752b109dbd08771fffdbd66b3c786e8fcb323",
+  "findings": [
+    {
+      "category": "schema_missing_insight",
+      "surface": "all 7 pearls"
+    },
+    {
+      "category": "unresolved_unit_link",
+      "surface": "pearl index2"
+    },
+    {
+      "category": "unresolved_visual_reference",
+      "surface": "unit index6 label/body/overlay"
+    },
+    {
+      "category": "qualification_scope",
+      "surface": "unit index3 summary/overlay"
+    },
+    {
+      "category": "asr_or_demonstrative_overinterpretation",
+      "surface": "unit index9 summary"
+    },
+    {
+      "category": "unsupported_typed_relation",
+      "surface": "edge indices0,2"
+    }
+  ]
+}

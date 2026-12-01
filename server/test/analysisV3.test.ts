@@ -431,10 +431,10 @@ describe("FakeAnalysisClient.runMergeV3 — ANLZ-02 pearl enrichment merge-dedup
   const client = new FakeAnalysisClient();
   const base = { t: 10, label: "Same Pearl", insight: "insight text", importance: 2 as const, unitLabel: "Unit A" };
 
-  it("keeps enrichment when the surviving (earlier-timestamp) pearl was flagged", async () => {
+  it("keeps enrichment when the first exact duplicate was flagged", async () => {
     const outcome = await client.runMergeV3([
       { ...base, t: 5, enrichment: true },
-      { ...base, t: 20, enrichment: undefined },
+      { ...base, t: 5, enrichment: undefined },
     ]);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") throw new Error("unreachable");
@@ -443,10 +443,10 @@ describe("FakeAnalysisClient.runMergeV3 — ANLZ-02 pearl enrichment merge-dedup
     expect(outcome.data.pearls[0].enrichment).toBe(true);
   });
 
-  it("ORs the flag onto the survivor when the dedupe drops a flagged duplicate in favor of an earlier unflagged one — the signal is never lost to timestamp ordering", async () => {
+  it("ORs enrichment from a later exact duplicate without losing its flag", async () => {
     const outcome = await client.runMergeV3([
       { ...base, t: 5, enrichment: undefined },
-      { ...base, t: 20, enrichment: true },
+      { ...base, t: 5, enrichment: true },
     ]);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") throw new Error("unreachable");
@@ -458,7 +458,7 @@ describe("FakeAnalysisClient.runMergeV3 — ANLZ-02 pearl enrichment merge-dedup
   it("leaves enrichment undefined (not false) when no duplicate in the group was flagged", async () => {
     const outcome = await client.runMergeV3([
       { ...base, t: 5, enrichment: undefined },
-      { ...base, t: 20, enrichment: undefined },
+      { ...base, t: 5, enrichment: undefined },
     ]);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") throw new Error("unreachable");
@@ -548,11 +548,11 @@ describe("runAnalysisJobV3 — Phase 04.1-03 Task 2: pearl correction + anchor-c
       runChunkV3: async () => ({
         kind: "ok",
         data: {
-          pearls: [],
+          pearls: [{ t: pearlT, label: "Key pearl", insight: "A pearl insight.", importance: 2, unitLabel }],
           units: [
             {
               type: "CLAIM",
-              label: unitLabel,
+              label: "Neuron signal transmission",
               summary: "Neurons transmit signals across synapses.",
               body: "Neurons transmit electrical signals across synapses.",
               // Deliberately drifted (far outside the 5s-long single segment
@@ -564,10 +564,10 @@ describe("runAnalysisJobV3 — Phase 04.1-03 Task 2: pearl correction + anchor-c
           edges: [],
         },
       }),
-      runMergeV3: async () => ({
+      runMergeV3: async (pearls) => ({
         kind: "ok",
         data: {
-          pearls: [{ t: pearlT, label: "Key pearl", insight: "A pearl insight.", importance: 2, unitLabel }],
+          pearls: [...pearls],
           themes: [],
         },
       }),

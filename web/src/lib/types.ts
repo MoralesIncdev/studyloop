@@ -339,6 +339,8 @@ export interface StudyLoopConfigPatch {
 
 export interface Pearl {
   t: number;
+  /** Exact caption reference on newly generated pearls; absent in older files. */
+  sourceAnchor?: { segmentId: number; quote: string };
   label: string;
   insight: string;
   importance: 1 | 2 | 3;
@@ -477,7 +479,7 @@ export interface Analysis {
     status: "complete" | "partial";
     plannedChunks: number;
     successfulChunks: number;
-    skippedChunks: Array<{ index: number; startSec: number; endSec: number; reason: "refusal" | "max_tokens" | "parse_error" }>;
+    skippedChunks: Array<{ index: number; startSec: number; endSec: number; reason: "refusal" | "max_tokens" | "parse_error" | "invalid_evidence" }>;
   };
   generatedAt: string;
   model: string;

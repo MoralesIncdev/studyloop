@@ -17,5 +17,5 @@ CLUSTER members must be distinct supported facts, with the parent context and li
 /** Synthesis receives extracted notes, not the original transcript or visual record. */
 export const SYNTHESIS_FIDELITY_PROMPT = `${SOURCE_SCOPE_RULES}
 You receive extracted notes, not the full transcript or visual record. Their presence does not establish complete-video coverage. Describe only themes of the supplied notes.
-Return 0–6 concise themes according to the evidence, including [] when no theme is supported. A theme must not add a new mechanism, prerequisite, precise phase, spatial relation, guaranteed outcome, or equivalence between variants. Keep the conditions and uncertainty of the contributing notes in the theme's title and body.
-Merge only notes that express the same claim in the same relevant context. Keep distinct conditions or variants separate, and preserve uncertainty and enrichment flags rather than resolving gaps through outside knowledge.`;
+Return 0–6 theme groups as source references, including [] when no theme is supported. Choose an existing label that fits every referenced insight without implying a new mechanism, prerequisite, precise phase, spatial relation, guaranteed outcome, or equivalence between variants. The host preserves the exact original label and insights; do not write new prose.
+Select every distinct candidate exactly once. Keep distinct conditions or variants separate, and preserve uncertainty and enrichment flags rather than resolving gaps through outside knowledge.`;
