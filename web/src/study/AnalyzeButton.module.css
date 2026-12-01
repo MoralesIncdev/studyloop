@@ -50,3 +50,12 @@
   background: var(--accent-red);
   transition: width var(--duration-standard) var(--ease-standard);
 }
+
+.statusNote {
+  margin: 0;
+  max-width: 32ch;
+  color: var(--text-secondary);
+  font-size: var(--type-12);
+  line-height: 1.4;
+  white-space: normal;
+}

@@ -39,6 +39,18 @@ describe("cohort admission and mechanical checks", () => {
     expect(result.anchors).toBeNull();
   });
 
+  it("excludes explicitly partial processing even when all available anchors would pass", () => {
+    const data = fixture();
+    const result = assessAccuracyCase({ ...data, analysis: { ...data.analysis, completeness: {
+      status: "partial", plannedChunks: 2, successfulChunks: 1,
+      skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }],
+    } } });
+    expect(result.admission).toEqual({ eligible: false, reasons: ["partial_analysis"] });
+    expect(result.mechanicalVerdict).toBe("NOT_RUN");
+    expect(result.anchors).toBeNull();
+    expect(result.depthTierGate.verdict).toBe("HOLD");
+  });
+
   it.each(["stub", undefined])("does not infer real model provenance from %s", (source) => {
     const data = fixture();
     const analysis: Record<string, unknown> = { ...data.analysis, source };
@@ -197,6 +209,20 @@ describe("cohort file audit", () => {
     expect(summary.excludedCases).toBe(1);
     expect(summary.caseReports[0].admission.reasons).toContain("invalid_json_analysis");
     expect(JSON.stringify(summary)).not.toContain("PRIVATE");
+  });
+
+  it("retains a partial attempt in the denominator without counting it as an admitted holdout", async () => {
+    const data = fixture();
+    await fs.writeFile(path.join(projectDir, "analysis.json"), JSON.stringify({ ...data.analysis, completeness: {
+      status: "partial", plannedChunks: 2, successfulChunks: 1,
+      skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }],
+    } }));
+    await fs.writeFile(manifestPath, JSON.stringify({ applicationCommit: "abcdef1", cases: [
+      { caseId: "p1", sourceId: "PRIVATE SOURCE", cohort: "holdout", projectDir },
+    ] }));
+    const summary = await auditAccuracyCohort(manifestPath, path.join(root, "reports"));
+    expect(summary).toMatchObject({ cases: 1, excludedCases: 1, admittedCases: 0, admittedHoldoutCases: 0, distinctAdmittedHoldoutSources: 0, mechanicallyPassingCases: 0 });
+    expect(summary.caseReports[0].admission.reasons).toContain("partial_analysis");
   });
 
   it("refuses writes inside any project, including through a symlink", async () => {

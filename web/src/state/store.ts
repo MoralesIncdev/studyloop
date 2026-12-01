@@ -1195,13 +1195,21 @@ export const useStudyLoopStore = create<StudyLoopStore>((set, get) => ({
         const status = await api.getAnalyzeStatus(id);
         if (!isCurrent()) return;
         set({ analyzeStatus: status });
-        if (status.state === "done") {
+        // A failed or running forced rerun may still have a valid saved result.
+        // Fetch it independently of the latest job status; a missing file is normal.
+        try {
           const analysis = await api.getAnalysis(id);
           if (!isCurrent()) return;
           set({ analysis });
-        } else if (status.state === "running") {
-          get().pollAnalyzeStatus(id);
+        } catch (err) {
+          if (!isCurrent()) return;
+          if (!(err instanceof ApiError) || err.status !== 404) {
+            get().pushToast(`Could not load saved analysis: ${errorMessage(err)}`, "error");
+          }
         }
+        // Start polling after the retained read, so a slow old response cannot
+        // overwrite the new result when the running job finishes.
+        if (isCurrent() && status.state === "running") get().pollAnalyzeStatus(id);
       } catch (err) {
         if (!isCurrent()) return;
         if (!(err instanceof ApiError) || err.status !== 404) {
@@ -2382,7 +2390,10 @@ export const useStudyLoopStore = create<StudyLoopStore>((set, get) => ({
               const analysis = await api.getAnalysis(projectId);
               if (get().currentProject?.id !== projectId) return;
               set({ analysis });
-              get().pushToast("Analysis complete", "success");
+              get().pushToast(
+                analysis.completeness?.status === "partial" ? "Partial analysis saved — some sections could not be processed" : "Analysis saved",
+                analysis.completeness?.status === "partial" ? "info" : "success"
+              );
               get().loadHeatmap();
             } catch (err) {
               get().pushToast(`Analysis finished but could not be loaded: ${errorMessage(err)}`, "error");

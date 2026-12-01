@@ -372,6 +372,9 @@ export function OthersAnalysisSection(): JSX.Element | null {
               <span className={styles.handleSwatch} style={{ background: `hsl(${hue}, 70%, 55%)` }} />
               {overlay.bundle.shareHandle}
             </div>
+            {overlay.bundle.completeness?.status === "partial" && (
+              <p className={styles.empty}>Shared partial analysis: some sections could not be processed.</p>
+            )}
             {overlay.bundle.lessonSummary?.trim() && (
               <LessonSummaryIntroCard summary={overlay.bundle.lessonSummary.trim()} />
             )}

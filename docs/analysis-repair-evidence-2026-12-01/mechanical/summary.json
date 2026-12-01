@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-01T21:40:02.590Z",
+  "applicationCommit": "66126f2fa56581c11f4c214e59a4647905caf91b",
+  "applicationCommitMeaning": "declared_evaluator_commit_not_verified_generation_provenance",
+  "manifestSha256": "bf2f32cbd14679ead0598b900e60d5b550568ac8d0c2d8485298c5c4671a3b75",
+  "inputContract": "captions.json must contain the exact effective transcript used by analysis; identity is declared, not proven by this audit",
+  "sourceIdentityPolicy": "Matching source IDs, canonical project directories, or exact captions bytes join a source group; aliases may remain undetected",
+  "cases": 4,
+  "admittedCases": 2,
+  "excludedCases": 2,
+  "mechanicallyPassingCases": 1,
+  "mechanicallyFailingCases": 1,
+  "cohortCounts": {
+    "holdout": 0,
+    "historical": 4,
+    "proof": 0
+  },
+  "admittedHoldoutCases": 0,
+  "distinctAdmittedHoldoutSources": 0,
+  "distinctAdmittedHoldoutDomains": 0,
+  "holdoutCasesSharingProofSource": 0,
+  "holdoutCasesSharingHistoricalSource": 0,
+  "holdoutExclusionReasonCounts": {},
+  "repeatedSourceCases": 0,
+  "depthTierGate": {
+    "verdict": "HOLD",
+    "reason": "Mechanical checks cannot establish semantic accuracy, genuine learner use, slide provenance or cross-project merge correctness"
+  },
+  "limitations": [
+    "Unit quotes and 15-second anchor tolerance use the unchanged committed oracle",
+    "Edge quote existence does not establish relationship correctness; pearls receive range checks only",
+    "Pure review derivation is not a live review queue, persisted scheduling, or proof of learner action",
+    "Historical and proof cases never count as holdout sources; duplicates are not independent sources",
+    "No pass rate is an extraction-accuracy score; no automatic depth-tier PASS is emitted"
+  ],
+  "caseReports": [
+    {
+      "caseId": "P1",
+      "cohort": "historical",
+      "admission": {
+        "eligible": true,
+        "reasons": []
+      },
+      "mechanicalVerdict": "PASS",
+      "report": "case-P1.json"
+    },
+    {
+      "caseId": "P2",
+      "cohort": "historical",
+      "admission": {
+        "eligible": true,
+        "reasons": []
+      },
+      "mechanicalVerdict": "FAIL",
+      "report": "case-P2.json"
+    },
+    {
+      "caseId": "P3",
+      "cohort": "historical",
+      "admission": {
+        "eligible": false,
+        "reasons": [
+          "partial_analysis"
+        ]
+      },
+      "mechanicalVerdict": "NOT_RUN",
+      "report": "case-P3.json"
+    },
+    {
+      "caseId": "C1",
+      "cohort": "historical",
+      "admission": {
+        "eligible": false,
+        "reasons": [
+          "partial_analysis"
+        ]
+      },
+      "mechanicalVerdict": "NOT_RUN",
+      "report": "case-C1.json"
+    }
+  ]
+}

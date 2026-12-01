@@ -114,6 +114,7 @@ export async function shareRoutes(app: FastifyInstance): Promise<void> {
       pearls: analysis?.pearls,
       concepts: analysis?.concepts,
       themes: analysis?.themes,
+      completeness: analysis?.completeness,
       resolveThumbnail: async (shotRelPath) => {
         const abs = path.join(projDir, shotRelPath);
         if (!(await pathExists(abs))) return null;

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "caseId": "P2",
+  "privateReviewSha256": "d8b2eb743731b295b808c8273acb85268bebd043b4189c1f336ebfe8ddd71052",
+  "inputHashes": {
+    "analysisSha256": "3ab6b863f1230beb1de95cf1d69aa7a8020809de6b97b925b9989e6eba4808e6",
+    "captionsSha256": "909d1f64ef8fe9fbd8706e8d0f7f744c1f26b62866d14d781f5090ab32d908ef",
+    "sourceFactsSha256": "f277b38e603752fc0a9e096454000a0fa935d2a71267470946fcd191a8015749"
+  },
+  "counts": {
+    "units": 4,
+    "pearls": 5,
+    "edges": 2,
+    "themes": 3,
+    "concepts": 4
+  },
+  "reviewOutcomeCounts": {
+    "units": {
+      "supported": 3,
+      "supported_with_qualification": 1
+    },
+    "pearls": {
+      "supported": 3,
+      "requires_revision": 2
+    },
+    "edges": {
+      "requires_revision": 2
+    },
+    "themes": {
+      "requires_revision": 1,
+      "supported_with_qualification": 1,
+      "supported": 1
+    }
+  },
+  "unitReviews": [
+    {
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "index": 1,
+      "outcome": "supported"
+    },
+    {
+      "index": 2,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "index": 3,
+      "outcome": "supported"
+    }
+  ],
+  "pearlReviews": [
+    {
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "index": 1,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 2,
+      "outcome": "supported"
+    },
+    {
+      "index": 3,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 4,
+      "outcome": "supported"
+    }
+  ],
+  "edgeReviews": [
+    {
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 1,
+      "outcome": "requires_revision"
+    }
+  ],
+  "themeReviews": [
+    {
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "index": 2,
+      "outcome": "supported"
+    }
+  ],
+  "coverage": {
+    "eligibleFacts": 6,
+    "covered": 5,
+    "partial": 1,
+    "whollyOmitted": 0
+  },
+  "mechanicalAnchorOracle": {
+    "toleranceSeconds": 15,
+    "totals": {
+      "checked": 21,
+      "units": 14,
+      "edges": 2,
+      "pearls": 5
+    },
+    "results": {
+      "exact": 19,
+      "normalized": 0
+    },
+    "violationCount": 2
+  },
+  "gates": {
+    "sourceFaithfulSemanticGate": "FAIL_PENDING_REVISION",
+    "depthTierEntryGate": "HOLD"
+  },
+  "limitations": "Object verdicts are judgments against supplied captions, not an accuracy percentage; navigation, unsupported details, and qualification defects are distinct. No learner, visual or external clinical validation."
+}

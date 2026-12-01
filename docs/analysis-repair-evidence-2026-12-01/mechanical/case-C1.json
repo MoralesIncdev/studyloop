@@ -1,0 +1,39 @@
+{
+  "caseId": "C1",
+  "cohort": "historical",
+  "sourceIdSha256": "327d812e57d7998f09f8314579768bd818e16be4c787dcb97d8e320d06f07e8a",
+  "inputSha256": {
+    "project.json": "90fbd9df321a722b320f6f4a5b27064ec98964fce4dc5195c3d51e909487cf51",
+    "captions.json": "3458cdd315177681ff6ec63064e83a2feb3b076bf9108135b740b5300c6d4b0e",
+    "analysis.json": "e56cfec58624676a9d0ad1b0dfbd5641e99109cbb856b91fa7a524a95123e108"
+  },
+  "domainSha256": "af8f827a0c20db87fdd3be7f5ac462a2efcde95a827dc9c2bdf0be2a6da6bcde",
+  "slidesPresent": false,
+  "admission": {
+    "eligible": false,
+    "reasons": [
+      "partial_analysis"
+    ]
+  },
+  "mechanicalVerdict": "NOT_RUN",
+  "counts": {
+    "units": 8,
+    "unitAnchors": 15,
+    "edges": 1,
+    "pearls": 7,
+    "clusterMembers": 0,
+    "safetyTierUnits": 0
+  },
+  "anchors": null,
+  "reviewGate": null,
+  "depthTierGate": {
+    "verdict": "HOLD",
+    "missingEvidence": [
+      "independent_semantic_and_safety_audit",
+      "source_fact_coverage_and_omission_audit",
+      "verified_generation_commit_provider_and_input_provenance",
+      "genuine_learner_use_and_fresh_attestation_compile_cycle",
+      "slide_provenance_and_cross_project_merge_audit"
+    ]
+  }
+}

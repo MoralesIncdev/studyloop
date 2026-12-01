@@ -59,6 +59,7 @@ export async function compileRoutes(app: FastifyInstance): Promise<void> {
       concepts,
       watchedUpTo: project.watchedUpTo ?? project.lastPosition,
       analysisPearls: analysis?.pearls,
+      analysisCompleteness: analysis?.completeness,
       analysisConcepts: isV3 ? undefined : analysis?.concepts,
       analysisUnits: isV3 ? analysis!.units : undefined,
       unitAttestations: isV3 ? unitAttestations : undefined,
