@@ -16,7 +16,7 @@ Extraction rules now apply to every displayed surface, including short labels, o
 
 The physical-skill lens requests only source-supported cues, errors, and exercises. It no longer asks the model to invent a drill that isolates a step. Synthesis is scoped to the notes it actually receives, permits zero to six themes, and preserves conditions and variant distinctions. It no longer claims to see the entire video when a chunk may have failed.
 
-These are prompt constraints, not a semantic validator. Request-boundary tests establish that the instructions and original synthetic inputs reach the model interface; they do not establish model accuracy. The previous independent source-fact checklists and failed/partial outputs remain the baseline. Phase 5 stays on HOLD pending fresh caption-grounded review and the broader learner, visual, slide, and cross-project evidence.
+These are prompt constraints, not a semantic validator. Request-boundary tests establish that the instructions and original synthetic inputs reach the model interface; they do not establish model accuracy. The previous independent source-fact checklists and failed/partial outputs remain the baseline. Phase 5 stays on HOLD pending a passing caption-grounded review and the broader learner, visual, slide, and cross-project evidence.
 
 ## Partial-result visibility and retention
 
