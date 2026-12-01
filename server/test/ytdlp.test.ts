@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { assertValidYoutubeUrl, extractVideoId, InvalidYoutubeUrlError, resolveYoutube } from "../src/lib/ytdlp.js";
 
 describe("assertValidYoutubeUrl", () => {
@@ -41,6 +44,61 @@ describe("assertValidYoutubeUrl", () => {
   it("rejects other schemes (file, javascript, data)", () => {
     expect(() => assertValidYoutubeUrl("file:///etc/passwd")).toThrow(InvalidYoutubeUrlError);
     expect(() => assertValidYoutubeUrl("javascript:alert(1)")).toThrow(InvalidYoutubeUrlError);
+  });
+});
+
+describe("resolveYoutube caption recovery subprocess", () => {
+  const originalBin = process.env.STUDYLOOP_YTDLP_BIN;
+  let tempDir: string;
+  let callsPath: string;
+
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "studyloop-ytdlp-test-"));
+    callsPath = path.join(tempDir, "calls.jsonl");
+    const bin = path.join(tempDir, "yt-dlp");
+    await fs.writeFile(bin, `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(callsPath)}, JSON.stringify(args) + "\\n");
+if (args.includes("--print")) {
+  process.stdout.write("Test lecture\\n");
+} else {
+  const output = args[args.indexOf("-o") + 1].replace("%(id)s", "aBcDeFgHiJk").replace("%(ext)s", "en.vtt");
+  fs.writeFileSync(output, "WEBVTT\\n\\n00:00.000 --> 00:02.000\\nRecovered captions\\n");
+}
+`);
+    await fs.chmod(bin, 0o755);
+    process.env.STUDYLOOP_YTDLP_BIN = bin;
+  });
+
+  afterEach(async () => {
+    if (originalBin === undefined) delete process.env.STUDYLOOP_YTDLP_BIN;
+    else process.env.STUDYLOOP_YTDLP_BIN = originalBin;
+    await fs.rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("fetches captions with one process and cleans its temporary output", async () => {
+    const result = await resolveYoutube("https://www.youtube.com/watch?v=aBcDeFgHiJk", { captionsOnly: true });
+    expect(result.captions).toEqual([{ start: 0, end: 2, text: "Recovered captions" }]);
+    const calls: string[][] = (await fs.readFile(callsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("--write-auto-sub");
+    expect(calls[0]).not.toContain("--print");
+    const downloadDir = path.dirname(calls[0][calls[0].indexOf("-o") + 1]);
+    await expect(fs.stat(downloadDir)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("preserves title lookup for normal URL ingestion", async () => {
+    const result = await resolveYoutube("https://www.youtube.com/watch?v=aBcDeFgHiJk");
+    expect(result.title).toBe("Test lecture");
+    expect(result.captions).toHaveLength(1);
+    const calls = (await fs.readFile(callsPath, "utf8")).trim().split("\n");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("rejects caption-only recovery without a video ID before spawning", async () => {
+    await expect(resolveYoutube("https://www.youtube.com/playlist?list=test", { captionsOnly: true })).rejects.toThrow(/video ID/);
+    await expect(fs.stat(callsPath)).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
 

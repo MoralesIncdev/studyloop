@@ -147,7 +147,7 @@ export function __setResolveYoutubeForTests(fn: ((url: string) => Promise<Youtub
  * it falls back to a locally-extracted videoId with `ytdlpMissing: true` so
  * project creation can proceed without captions/title.
  */
-export async function resolveYoutube(url: string): Promise<YoutubeMetadata> {
+export async function resolveYoutube(url: string, options: { captionsOnly?: boolean } = {}): Promise<YoutubeMetadata> {
   assertValidYoutubeUrl(url);
   if (resolveYoutubeOverride) return resolveYoutubeOverride(url);
   // Local extraction covers every URL shape we know about (watch?v=, youtu.be,
@@ -157,6 +157,11 @@ export async function resolveYoutube(url: string): Promise<YoutubeMetadata> {
   // videoId (that string ends up embedded as YouTube.Player's videoId and in
   // project.source.videoId) — see the two guards below.
   let videoId = extractVideoId(url);
+  // Lazy transcript recovery already knows the id/title. Keep that read path
+  // to one bounded caption process, with no subsequent metadata lookup.
+  if (options.captionsOnly && !videoId) {
+    throw new Error("Caption recovery requires a YouTube video URL with a video ID");
+  }
   const os = await import("node:os");
   const path = await import("node:path");
   const fs = await import("node:fs/promises");
@@ -197,14 +202,16 @@ export async function resolveYoutube(url: string): Promise<YoutubeMetadata> {
   }
 
   let title: string | null = videoId;
-  try {
-    const meta = await run(["--print", "%(title)s", "--skip-download", url]);
-    if (meta.code === 0 && meta.stdout.trim()) {
-      title = meta.stdout.trim().split("\n")[0];
+  if (!options.captionsOnly) {
+    try {
+      const meta = await run(["--print", "%(title)s", "--skip-download", url]);
+      if (meta.code === 0 && meta.stdout.trim()) {
+        title = meta.stdout.trim().split("\n")[0];
+      }
+    } catch (err) {
+      if (!(err instanceof YtDlpNotFoundError)) throw err;
+      // yt-dlp vanished between the two calls (unlikely) — keep the placeholder title.
     }
-  } catch (err) {
-    if (!(err instanceof YtDlpNotFoundError)) throw err;
-    // yt-dlp vanished between the two calls (unlikely) — keep the placeholder title.
   }
 
   if (!videoId) {
