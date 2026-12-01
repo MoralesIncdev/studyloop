@@ -2101,6 +2101,11 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     pearlCorrections,
     unresolvedPearls,
   } = correctAnalysisAnchors({ units: mergedUnits, pearls: finalPearlsPreCorrection }, params.segments);
+  // An unlinked pearl has no quoted evidence from which to recover its time.
+  // Fail before the route can replace a saved analysis; never guess or clamp it.
+  if (unresolvedPearls.length > 0) {
+    throw new AnalysisRunError(`Analysis contains ${unresolvedPearls.length} pearl(s) with unresolved timestamps`);
+  }
   const correctedUnits = corrected.units ?? mergedUnits;
   const finalPearls = corrected.pearls ?? finalPearlsPreCorrection;
 

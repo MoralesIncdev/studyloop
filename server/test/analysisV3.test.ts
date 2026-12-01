@@ -593,14 +593,11 @@ describe("runAnalysisJobV3 — Phase 04.1-03 Task 2: pearl correction + anchor-c
     expect(pearl.unitId).toBe(unit.id);
   });
 
-  it("leaves an out-of-range pearl with no usable unit link untouched — never invents or clamps a position", async () => {
+  it("rejects an out-of-range pearl with no usable unit link — never invents or clamps a position", async () => {
     // unitLabel "" resolves to no unit at all (resolvePearlUnitId's own
     // empty-string sentinel).
-    const analysis = await runAnalysisJobV3({ segments: singleSegment(), model: "claude-opus-5", client: driftedClient(5000, "") });
-
-    const pearl = analysis.pearls.find((p) => p.label === "Key pearl")!;
-    expect(pearl.t).toBe(5000); // untouched, not clamped to the transcript end
-    expect(pearl.unitId).toBeUndefined();
+    await expect(runAnalysisJobV3({ segments: singleSegment(), model: "claude-opus-5", client: driftedClient(5000, "") }))
+      .rejects.toThrow("Analysis contains 1 pearl(s) with unresolved timestamps");
   });
 
   it("emits a single greppable summary line plus one detail line per unit correction, with all four counts", async () => {
