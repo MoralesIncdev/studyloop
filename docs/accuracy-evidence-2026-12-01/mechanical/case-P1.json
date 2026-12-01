@@ -1,0 +1,43 @@
+{
+  "caseId": "P1",
+  "cohort": "holdout",
+  "sourceIdSha256": "ec0f05d56de12eba261763f890742001bcbe157a5853aa912618eede6a1b093d",
+  "inputSha256": {
+    "project.json": "596f9a87240f982b3ab64d09b42a8df8728b0639cc4d74a8d55f9add97600520",
+    "captions.json": "f75b7f2db7476dad5f9278e1f33e4496a3ce49b601979b92708fec053f6ba945"
+  },
+  "slidesPresent": false,
+  "admission": {
+    "eligible": false,
+    "reasons": [
+      "unreadable_analysis"
+    ]
+  },
+  "mechanicalVerdict": "NOT_RUN",
+  "counts": {
+    "units": 0,
+    "unitAnchors": 0,
+    "edges": 0,
+    "pearls": 0,
+    "clusterMembers": 0,
+    "safetyTierUnits": 0
+  },
+  "anchors": null,
+  "reviewGate": null,
+  "depthTierGate": {
+    "verdict": "HOLD",
+    "missingEvidence": [
+      "independent_semantic_and_safety_audit",
+      "source_fact_coverage_and_omission_audit",
+      "verified_generation_commit_provider_and_input_provenance",
+      "genuine_learner_use_and_fresh_attestation_compile_cycle",
+      "slide_provenance_and_cross_project_merge_audit"
+    ]
+  },
+  "holdoutAdmission": {
+    "eligible": false,
+    "reasons": [
+      "case_not_admitted"
+    ]
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "caseId": "P2",
+  "semanticReportSha256": "c5fefb7ae6062f51a4d9009905863505b4c414f8028134d8ff0620383a4d90dc",
+  "inputHashes": {
+    "analysisSha256": "e09a94ad7228b9f192c1ca3fe4749ae993998510386c71f90202d68f2eea80fd",
+    "captionsSha256": "909d1f64ef8fe9fbd8706e8d0f7f744c1f26b62866d14d781f5090ab32d908ef",
+    "sourceFactsSha256": "f277b38e603752fc0a9e096454000a0fa935d2a71267470946fcd191a8015749"
+  },
+  "checklistCaptionHashMatches": true,
+  "counts": {
+    "units": 7,
+    "unitAnchors": 24,
+    "pearls": 7,
+    "edges": 7,
+    "themes": 4,
+    "conceptMirrors": 7,
+    "clusterUnits": 0,
+    "clusterMembers": 0,
+    "claimChecks": 64,
+    "findingFamilies": 10,
+    "provenDirectContradictions": 0,
+    "claimCheckVerdicts": {
+      "supported": 38,
+      "qualified_support": 14,
+      "not_established": 12
+    }
+  },
+  "gates": {
+    "mechanicalAnchorGate": "PASS",
+    "sourceFaithfulSemanticGate": "FAIL_PENDING_REVISION",
+    "depthTierEntryGate": "HOLD"
+  },
+  "unitReviews": [
+    {
+      "auditId": "U01",
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U02",
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U03",
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U04",
+      "index": 3,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U05",
+      "index": 4,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U06",
+      "index": 5,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U07",
+      "index": 6,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "pearlReviews": [
+    {
+      "auditId": "P01",
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "P02",
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "P03",
+      "index": 2,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "P04",
+      "index": 3,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "P05",
+      "index": 4,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "P06",
+      "index": 5,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "P07",
+      "index": 6,
+      "outcome": "supported"
+    }
+  ],
+  "edgeReviews": [
+    {
+      "auditId": "E01",
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E02",
+      "index": 1,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E03",
+      "index": 2,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E04",
+      "index": 3,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E05",
+      "index": 4,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E06",
+      "index": 5,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E07",
+      "index": 6,
+      "outcome": "requires_revision"
+    }
+  ],
+  "themeReviews": [
+    {
+      "auditId": "T01",
+      "index": 0,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "T02",
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "T03",
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "T04",
+      "index": 3,
+      "outcome": "requires_revision"
+    }
+  ],
+  "coverage": {
+    "checklistCases": 1,
+    "checklistFacts": 8,
+    "eligibleFacts": 6,
+    "covered": 5,
+    "partial": 1,
+    "whollyOmitted": 0,
+    "allEligibleMentioned": 6,
+    "noneligibleContextRepresented": 2
+  },
+  "mechanicalAnchorOracle": {
+    "implementationUnchanged": true,
+    "toleranceSeconds": 15,
+    "totals": {
+      "checked": 38,
+      "units": 24,
+      "edges": 7,
+      "pearls": 7
+    },
+    "results": {
+      "exact": 37,
+      "normalized": 1
+    },
+    "violationCount": 0
+  }
+}

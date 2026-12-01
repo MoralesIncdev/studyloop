@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "caseId": "P3",
+  "semanticReportSha256": "70cb6ed071e1fc89eea7d6a4ef65ff6274061cd54d294ad123d6eb4e294ef6ea",
+  "inputHashes": {
+    "analysisSha256": "6ce5018a3455a1db34bdfbfdba08edc25ad0e5c8c4ed2e75bdc485540efd0337",
+    "captionsSha256": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6",
+    "projectSha256": "8633cac6a150e1b6dcac97a453671e9a0497c6b258499f981a71368adc7b2e85",
+    "sourceFactsSha256": "f277b38e603752fc0a9e096454000a0fa935d2a71267470946fcd191a8015749",
+    "manifestResultsSha256": "f912052946088250d988b9ad95f5c195e23b91465f6570f6a657ba4878ae4ec3",
+    "manifestFrozenSha256": "d2b4d194af0f783b8d439039b81dddea889cdf12622c32b849989bd150b692d0"
+  },
+  "checklistCaptionHashMatches": true,
+  "analysisHashMatchesRunManifest": true,
+  "captionsHashMatchesRunManifest": true,
+  "completeRunEvidenceExcluded": true,
+  "runCompleteness": {
+    "status": "PARTIAL",
+    "eligibleAsCompleteRunEvidence": false,
+    "manifestStatus": "generated",
+    "plannedChunks": 2,
+    "successfulChunks": 1,
+    "failedChunks": 1,
+    "retriedFailedChunks": false,
+    "failedWindow": {
+      "index": 0,
+      "startSec": 0,
+      "endSec": 480,
+      "reason": "max_tokens"
+    },
+    "survivingWindow": {
+      "index": 1,
+      "startSec": 420,
+      "endSec": 523.6
+    }
+  },
+  "counts": {
+    "units": 10,
+    "unitAnchors": 20,
+    "pearls": 7,
+    "edges": 6,
+    "themes": 4,
+    "conceptMirrors": 10,
+    "clusterUnits": 1,
+    "clusterMembers": 4,
+    "claimChecks": 68,
+    "semanticFindingFamilies": 8,
+    "runExclusionFindings": 1,
+    "provenExternalFactualContradictions": 0,
+    "claimCheckVerdicts": {
+      "supported": 40,
+      "qualified_support": 13,
+      "not_established": 15
+    },
+    "entityOutcomes": {
+      "units": {
+        "requires_revision": 4,
+        "supported": 2,
+        "supported_with_qualification": 4
+      },
+      "pearls": {
+        "requires_revision": 2,
+        "supported": 3,
+        "supported_with_qualification": 2
+      },
+      "edges": {
+        "requires_revision": 2,
+        "supported": 3,
+        "supported_with_qualification": 1
+      },
+      "themes": {
+        "requires_revision": 4
+      },
+      "members": {
+        "supported": 2,
+        "supported_with_qualification": 2
+      }
+    }
+  },
+  "gates": {
+    "mechanicalAnchorGate": "PASS",
+    "completeRunGate": "FAIL_PARTIAL_GENERATION",
+    "sourceFaithfulSemanticGate": "FAIL_PENDING_REVISION",
+    "depthTierEntryGate": "HOLD"
+  },
+  "unitReviews": [
+    {
+      "auditId": "U01",
+      "index": 0,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U02",
+      "index": 1,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "U03",
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U04",
+      "index": 3,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U05",
+      "index": 4,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U06",
+      "index": 5,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U07",
+      "index": 6,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "U08",
+      "index": 7,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "U09",
+      "index": 8,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "U10",
+      "index": 9,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "pearlReviews": [
+    {
+      "auditId": "P01",
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "P02",
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "P03",
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "P04",
+      "index": 3,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "P05",
+      "index": 4,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "P06",
+      "index": 5,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "P07",
+      "index": 6,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "edgeReviews": [
+    {
+      "auditId": "E01",
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E02",
+      "index": 1,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E03",
+      "index": 2,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "E04",
+      "index": 3,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "E05",
+      "index": 4,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "E06",
+      "index": 5,
+      "outcome": "requires_revision"
+    }
+  ],
+  "themeReviews": [
+    {
+      "auditId": "T01",
+      "index": 0,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "T02",
+      "index": 1,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "T03",
+      "index": 2,
+      "outcome": "requires_revision"
+    },
+    {
+      "auditId": "T04",
+      "index": 3,
+      "outcome": "requires_revision"
+    }
+  ],
+  "memberReviews": [
+    {
+      "auditId": "M01",
+      "index": 0,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "M02",
+      "index": 1,
+      "outcome": "supported_with_qualification"
+    },
+    {
+      "auditId": "M03",
+      "index": 2,
+      "outcome": "supported"
+    },
+    {
+      "auditId": "M04",
+      "index": 3,
+      "outcome": "supported_with_qualification"
+    }
+  ],
+  "memberAnchorChecksAllPass": true,
+  "coverage": {
+    "eligibleFacts": 12,
+    "covered": 3,
+    "partial": 1,
+    "whollyOmitted": 8,
+    "omittedDueFailedChunk": 8
+  },
+  "mechanicalAnchorOracle": {
+    "implementationUnchanged": true,
+    "implementationSha256": "4f043ae161710935a8ff017fbaaa8a7cfa1a1192727af4cdc9a17f9f7612ee14",
+    "matchesFrozenImplementation": true,
+    "toleranceSeconds": 15,
+    "totals": {
+      "checked": 33,
+      "units": 20,
+      "edges": 6,
+      "pearls": 7
+    },
+    "results": {
+      "exact": 33,
+      "normalized": 0
+    },
+    "violationCount": 0
+  }
+}
