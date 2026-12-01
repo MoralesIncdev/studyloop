@@ -1,0 +1,146 @@
+{
+  "kind": "offline_component_pipeline_recovery_simulation",
+  "providerCalls": 0,
+  "freshGeneration": false,
+  "accuracyEvidenceEligible": false,
+  "baselineCommit": "c703f00165e98202d3f7d42a1bde241efaa8efe3",
+  "replayHead": "fa2cd776e75877ad9b8a9629614b5dfc904756bf",
+  "productionDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "runnerSha256": "654316cb5087dc6a56968796e11b8f016297d3f77d5c1371e67931d507a6c080",
+  "originalEvidenceUnchanged": true,
+  "productionSourceUnchangedDuringReplay": true,
+  "runnerUnchanged": true,
+  "nativeFullResponseReplays": 5,
+  "nativeIntermediateReuses": 1,
+  "cases": [
+    {
+      "caseId": "P1",
+      "baselineStatus": "analysis_failed",
+      "baselineCounts": {
+        "units": 0,
+        "pearls": 0,
+        "edges": 0,
+        "themes": 0
+      },
+      "status": "persistable_partial_simulation",
+      "failureStage": null,
+      "retainedChunkCounts": {
+        "units": 11,
+        "pearls": 0,
+        "edges": 3,
+        "themes": 0
+      },
+      "finalCounts": {
+        "units": 11,
+        "pearls": 0,
+        "edges": 3,
+        "themes": 0
+      },
+      "itemLosses": [
+        {
+          "kind": "pearl",
+          "reason": "schema_validation",
+          "count": 7
+        }
+      ],
+      "oracleViolations": 0
+    },
+    {
+      "caseId": "P2",
+      "baselineStatus": "analysis_failed",
+      "baselineCounts": {
+        "units": 0,
+        "pearls": 0,
+        "edges": 0,
+        "themes": 0
+      },
+      "status": "rejected",
+      "failureStage": "strict_unit_merge",
+      "retainedChunkCounts": {
+        "units": 5,
+        "pearls": 2,
+        "edges": 3,
+        "themes": 0
+      },
+      "finalCounts": null,
+      "itemLosses": [
+        {
+          "kind": "pearl",
+          "reason": "schema_validation",
+          "count": 1
+        }
+      ],
+      "oracleViolations": null
+    },
+    {
+      "caseId": "P3",
+      "baselineStatus": "generated_partial",
+      "baselineCounts": {
+        "units": 9,
+        "pearls": 8,
+        "edges": 5,
+        "themes": 3
+      },
+      "status": "persistable_partial_simulation",
+      "failureStage": null,
+      "retainedChunkCounts": {
+        "units": 18,
+        "pearls": 8,
+        "edges": 9,
+        "themes": 0
+      },
+      "finalCounts": {
+        "units": 18,
+        "pearls": 8,
+        "edges": 9,
+        "themes": 0
+      },
+      "itemLosses": [
+        {
+          "kind": "pearl",
+          "reason": "schema_validation",
+          "count": 4
+        }
+      ],
+      "oracleViolations": 0
+    },
+    {
+      "caseId": "C1",
+      "baselineStatus": "analysis_failed",
+      "baselineCounts": {
+        "units": 0,
+        "pearls": 0,
+        "edges": 0,
+        "themes": 0
+      },
+      "status": "persistable_partial_simulation",
+      "failureStage": null,
+      "retainedChunkCounts": {
+        "units": 25,
+        "pearls": 8,
+        "edges": 8,
+        "themes": 0
+      },
+      "finalCounts": {
+        "units": 25,
+        "pearls": 8,
+        "edges": 8,
+        "themes": 0
+      },
+      "itemLosses": [
+        {
+          "kind": "pearl",
+          "reason": "invalid_evidence",
+          "count": 1
+        },
+        {
+          "kind": "pearl",
+          "reason": "invalid_evidence",
+          "count": 1
+        }
+      ],
+      "oracleViolations": 0
+    }
+  ],
+  "limitation": "Offline parser and pipeline simulation only. Stored original router and P3 chunk-0 intermediates are reused; synthesis is deterministic without themes. No assessment of prompt behavior, fresh generation, semantic fidelity, source coverage, or learner outcomes."
+}
