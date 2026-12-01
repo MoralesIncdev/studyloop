@@ -8,7 +8,7 @@ import {
   validateShareBundle,
   type ShareSourceRef,
 } from "../src/lib/shareBundle.js";
-import { shortHash } from "../src/lib/analysis.js";
+import { shortHash, type Analysis } from "../src/lib/analysis.js";
 import type { Bubble, Project } from "../src/lib/models.js";
 
 function localProject(overrides: Partial<Project> = {}): Project {
@@ -108,6 +108,24 @@ describe("buildShareBundle / validateShareBundle round trip", () => {
     { id: "b1", t: 120, text: "great detail", shot: "shots/shot-120000.jpg", createdAt: "2026-07-28T00:00:00Z" },
     { id: "b2", t: 900, text: "no shot on this one", shot: null, createdAt: "2026-07-28T00:00:00Z" },
   ];
+
+  it.each<Analysis["completeness"]>([
+    undefined,
+    { status: "complete", plannedChunks: 2, successfulChunks: 2, skippedChunks: [] },
+    { status: "partial", plannedChunks: 2, successfulChunks: 1,
+      skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }] },
+  ])("preserves recorded completeness without inventing it for legacy bundles", async (completeness) => {
+    const bundle = await buildShareBundle({
+      project: youtubeProject(), notes: "Learner notes", bubbles: [], shareHandle: "anonymous",
+      localDurationSeconds: null, resolveThumbnail: async () => null, completeness,
+    });
+    const validated = validateShareBundle(JSON.stringify(bundle));
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) throw new Error("Expected valid bundle");
+    expect(validated.bundle.completeness).toEqual(completeness);
+    expect(validated.bundle.notes).toBe("Learner notes");
+    if (completeness === undefined) expect(JSON.stringify(validated.bundle)).not.toContain("completeness");
+  });
 
   it("round-trips export -> JSON.stringify -> validate -> matches the original bundle", async () => {
     const bundle = await buildShareBundle({

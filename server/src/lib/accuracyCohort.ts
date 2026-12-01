@@ -146,6 +146,9 @@ export function assessAccuracyCase(input: { project: unknown; analysis: unknown;
   if (!data.model.trim()) reasons.push("missing_model_identifier");
   if (!Number.isFinite(Date.parse(data.generatedAt))) reasons.push("invalid_generation_time");
   if (data.staleReason) reasons.push("stale_analysis");
+  // This records chunk processing only. Legacy absence remains unknown;
+  // explicitly partial output must not count as an admitted complete attempt.
+  if (data.completeness?.status === "partial") reasons.push("partial_analysis");
   if (!captions.segments.length || !captions.segments.some((segment) => segment.text.trim())) reasons.push("empty_transcript");
   const units = data.units ?? [];
   if (!units.length) reasons.push("empty_units");

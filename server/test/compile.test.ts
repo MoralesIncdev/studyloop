@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderCompiledDocument, renderNotesTokens } from "../src/lib/compileRenderer.js";
-import type { AnalysisConcept, AnalysisUnit, Pearl } from "../src/lib/analysis.js";
+import type { Analysis, AnalysisConcept, AnalysisUnit, Pearl } from "../src/lib/analysis.js";
 import type { Bubble, Source } from "../src/lib/models.js";
 import type { ConceptCard } from "../src/lib/concepts.js";
 
@@ -253,6 +253,40 @@ describe("renderCompiledDocument — V2-C analysis sections", () => {
     });
     expect(markdown).not.toContain("## Pearls");
     expect(markdown).not.toContain("## Concept breakdown");
+  });
+});
+
+describe("renderCompiledDocument — analysis completeness", () => {
+  const input = {
+    title: "Synthetic lesson",
+    source: { type: "youtube" as const, videoId: "abc123", url: "https://youtu.be/abc123" },
+    notes: "My own captured note.",
+    lessonSummary: "My own synthesis.",
+    bubbles: [], concepts: [], watchedUpTo: 0, compiledAt: "2026-12-01",
+    analysisPearls: [{ t: 10, label: "Available insight", insight: "Retained from a successful section.", importance: 2 as const }],
+  };
+
+  it("labels partial processing before the sections while preserving learner work and available insights", () => {
+    const markdown = renderCompiledDocument({ ...input, analysisCompleteness: {
+      status: "partial", plannedChunks: 3, successfulChunks: 2,
+      skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }],
+    } });
+    expect(markdown).toContain("**Partial AI analysis:** 1 of 3 overlapping transcript sections could not be analyzed.");
+    expect(markdown).toContain("this count does not measure lesson coverage");
+    expect(markdown.indexOf("**Partial AI analysis:**")).toBeLessThan(markdown.indexOf("## In my own words"));
+    expect(markdown).toContain("My own captured note.");
+    expect(markdown).toContain("My own synthesis.");
+    expect(markdown).toContain("Available insight");
+    expect(markdown).toContain("Retained from a successful section.");
+  });
+
+  it.each<Analysis["completeness"]>([
+    undefined,
+    { status: "complete", plannedChunks: 2, successfulChunks: 2, skippedChunks: [] },
+  ])("keeps complete and legacy exports unchanged without claiming unknown completeness", (analysisCompleteness) => {
+    const markdown = renderCompiledDocument({ ...input, analysisCompleteness });
+    expect(markdown).toBe(renderCompiledDocument(input));
+    expect(markdown).not.toContain("AI analysis:");
   });
 });
 

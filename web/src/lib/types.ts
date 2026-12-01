@@ -472,6 +472,13 @@ export interface AnalysisEdge {
 }
 
 export interface Analysis {
+  /** Processing coverage only; absent on older files, never proof of factual accuracy. */
+  completeness?: {
+    status: "complete" | "partial";
+    plannedChunks: number;
+    successfulChunks: number;
+    skippedChunks: Array<{ index: number; startSec: number; endSec: number; reason: "refusal" | "max_tokens" | "parse_error" }>;
+  };
   generatedAt: string;
   model: string;
   version: 2 | 3;
@@ -623,6 +630,7 @@ export interface ShareBundleBubble {
 }
 
 export interface ShareBundle {
+  completeness?: Analysis["completeness"];
   version: 1;
   createdAt: string;
   shareHandle: string;

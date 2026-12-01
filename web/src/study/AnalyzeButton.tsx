@@ -51,6 +51,17 @@ export function AnalyzeButton(): JSX.Element {
           <div className={styles.progressFill} style={{ width: `${analyzeStatus.pct}%` }} />
         </div>
       )}
+      {analysis?.completeness?.status === "partial" && (
+        <p className={styles.statusNote} role="status">
+          Partial analysis: {analysis.completeness.successfulChunks} of {analysis.completeness.plannedChunks} sections processed.
+          {" "}Some topics may be missing. Re-analyze to try again.
+        </p>
+      )}
+      {analyzeStatus.state === "error" && (
+        <p className={styles.statusNote} role="status">
+          Latest analysis failed.{hasAnalysis ? " Your saved result is still available." : " Retry to try again."}
+        </p>
+      )}
     </div>
   );
 }

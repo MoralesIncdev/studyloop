@@ -190,6 +190,33 @@ export type StructuredCallSkipReason = "refusal" | "max_tokens" | "parse_error";
 
 export type StructuredCallResult = { kind: "ok"; text: string } | { kind: "skipped"; reason: StructuredCallSkipReason; detail: string };
 
+/** Allowlisted metadata only: never include prompts, response text, or reasoning text. */
+export interface StructuredCallDiagnostics {
+  provider: "openai" | "xai" | "deepseek" | "zai";
+  requestedMaxTokens: number;
+  effectiveMaxTokens: number;
+  thinking: "disabled" | "provider_default";
+  finishReason: "stop" | "length" | "content_filter" | "tool_calls" | "function_call" | "unknown" | null;
+  outcome: StructuredCallResult["kind"];
+  skipReason?: StructuredCallSkipReason;
+  contentChars: number;
+  reasoningChars: number;
+  usage: {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+    reasoningTokens?: number;
+    cachedPromptTokens?: number;
+  };
+}
+
+export interface StructuredCallerOptions {
+  /** Only analysis opts in; card transforms and lens generation retain provider defaults. */
+  purpose?: "analysis";
+  /** OpenAI-compatible callers report once per call, including failures. */
+  onDiagnostics?: (diagnostics: StructuredCallDiagnostics) => void;
+}
+
 export interface StructuredLLMRequest {
   system: string;
   userPrompt: string;
@@ -320,15 +347,48 @@ function schemaInstruction(jsonSchema: Record<string, unknown>): string {
  */
 class OpenAICompatStructuredCaller implements StructuredLLMCaller {
   constructor(
+    private readonly provider: StructuredCallDiagnostics["provider"],
     private readonly baseUrl: string,
     private readonly apiKey: string,
     /** OpenAI's newer models reject `max_tokens` in favor of `max_completion_tokens`; xAI/DeepSeek/Z.ai still use `max_tokens`. */
     private readonly maxTokensParam: "max_tokens" | "max_completion_tokens",
     /** When set, requests are lifted to this ceiling — reasoning models spend thinking tokens out of max_tokens (see ProviderInfo.maxOutputTokens). */
-    private readonly maxOutputTokens?: number
+    private readonly maxOutputTokens?: number,
+    private readonly options: StructuredCallerOptions = {}
   ) {}
 
   async call(request: StructuredLLMRequest): Promise<StructuredCallResult> {
+    const effectiveMaxTokens = Math.max(request.maxTokens, this.maxOutputTokens ?? 0);
+    // Z.ai documents disabled thinking for GLM-5, but newer models such as
+    // GLM-5.3 reject it. Keep this exact-model and analysis-only, not a prefix.
+    // https://docs.z.ai/api-reference/llm/chat-completion
+    const disableThinking = this.provider === "zai" && this.options.purpose === "analysis" && request.model === "glm-5";
+    let content = "";
+    let hasRefusal = false;
+    let reasoningChars = 0;
+    let finishReason: string | undefined;
+    const usage: StructuredCallDiagnostics["usage"] = {};
+    const finish = (result: StructuredCallResult): StructuredCallResult => {
+      const knownFinish = ["stop", "length", "content_filter", "tool_calls", "function_call"].includes(finishReason ?? "");
+      const diagnostics: StructuredCallDiagnostics = {
+        provider: this.provider,
+        requestedMaxTokens: request.maxTokens,
+        effectiveMaxTokens,
+        thinking: disableThinking ? "disabled" : "provider_default",
+        finishReason: finishReason === undefined ? null : knownFinish ? finishReason as StructuredCallDiagnostics["finishReason"] : "unknown",
+        outcome: result.kind,
+        ...(result.kind === "skipped" ? { skipReason: result.reason } : {}),
+        contentChars: content.length,
+        reasoningChars,
+        usage: { ...usage },
+      };
+      try {
+        this.options.onDiagnostics?.(diagnostics);
+      } catch {
+        // Telemetry must not turn a completed provider call into a failure.
+      }
+      return result;
+    };
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/chat/completions`, {
@@ -342,27 +402,67 @@ class OpenAICompatStructuredCaller implements StructuredLLMCaller {
           ],
           response_format: { type: "json_object" },
           stream: true,
-          [this.maxTokensParam]: Math.max(request.maxTokens, this.maxOutputTokens ?? 0),
+          [this.maxTokensParam]: effectiveMaxTokens,
+          ...(disableThinking ? { thinking: { type: "disabled" } } : {}),
         }),
       });
-    } catch (err) {
-      return { kind: "skipped", reason: "parse_error", detail: err instanceof Error ? err.message : String(err) };
+    } catch {
+      return finish({ kind: "skipped", reason: "parse_error", detail: "Provider request failed before a response was received" });
     }
     if (!res.ok) {
-      const bodyText = await res.text().catch(() => "");
-      return { kind: "skipped", reason: "parse_error", detail: `HTTP ${res.status}: ${bodyText.slice(0, 300)}` };
+      await res.body?.cancel().catch(() => {});
+      return finish({ kind: "skipped", reason: "parse_error", detail: `Provider returned HTTP ${res.status}` });
     }
     if (!res.body) {
-      return { kind: "skipped", reason: "parse_error", detail: "No response body" };
+      return finish({ kind: "skipped", reason: "parse_error", detail: "No response body" });
     }
 
-    // Re-assemble the SSE stream: accumulate delta.content (ignoring
-    // reasoning_content), remember the final finish_reason.
-    let content = "";
-    let refusal = "";
-    let finishReason: string | undefined;
+    // Re-assemble content only. Reasoning is counted but never accumulated or
+    // returned. Usage can arrive in a final event with no choices.
+    const recordUsage = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      const raw = value as Record<string, unknown>;
+      const set = (key: keyof StructuredCallDiagnostics["usage"], candidate: unknown) => {
+        if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0) usage[key] = candidate;
+      };
+      set("promptTokens", raw.prompt_tokens);
+      set("completionTokens", raw.completion_tokens);
+      set("totalTokens", raw.total_tokens);
+      if (raw.completion_tokens_details && typeof raw.completion_tokens_details === "object") {
+        set("reasoningTokens", (raw.completion_tokens_details as Record<string, unknown>).reasoning_tokens);
+      }
+      if (raw.prompt_tokens_details && typeof raw.prompt_tokens_details === "object") {
+        set("cachedPromptTokens", (raw.prompt_tokens_details as Record<string, unknown>).cached_tokens);
+      }
+    };
+    const consumeLine = (line: string): StructuredCallResult | undefined => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) return;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") return;
+      let event: unknown;
+      try {
+        event = JSON.parse(payload);
+      } catch {
+        return { kind: "skipped", reason: "parse_error", detail: "Malformed provider stream event" };
+      }
+      if (!event || typeof event !== "object") {
+        return { kind: "skipped", reason: "parse_error", detail: "Invalid provider stream event" };
+      }
+      const record = event as Record<string, unknown>;
+      if (record.error) {
+        return { kind: "skipped", reason: "parse_error", detail: "Provider reported a stream error" };
+      }
+      recordUsage(record.usage);
+      const choice = (event as { choices?: Array<{ finish_reason?: unknown; delta?: { content?: unknown; refusal?: unknown; reasoning_content?: unknown } }> }).choices?.[0];
+      if (!choice) return;
+      if (typeof choice.delta?.content === "string") content += choice.delta.content;
+      if (typeof choice.delta?.reasoning_content === "string") reasoningChars += choice.delta.reasoning_content.length;
+      if (typeof choice.delta?.refusal === "string" && choice.delta.refusal.length > 0) hasRefusal = true;
+      if (typeof choice.finish_reason === "string" && choice.finish_reason) finishReason = choice.finish_reason;
+    };
+    const reader = res.body.getReader();
     try {
-      const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
       for (;;) {
@@ -372,43 +472,36 @@ class OpenAICompatStructuredCaller implements StructuredLLMCaller {
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith("data:")) continue;
-          const payload = trimmed.slice(5).trim();
-          if (payload === "[DONE]") continue;
-          let event: unknown;
-          try {
-            event = JSON.parse(payload);
-          } catch {
-            continue; // partial/keep-alive line
-          }
-          const err = (event as { error?: { message?: string } }).error;
-          if (err) {
-            return { kind: "skipped", reason: "parse_error", detail: `Stream error: ${err.message ?? JSON.stringify(err).slice(0, 300)}` };
-          }
-          const choice = (event as { choices?: Array<{ finish_reason?: string | null; delta?: { content?: unknown; refusal?: unknown } }> })
-            .choices?.[0];
-          if (!choice) continue;
-          if (typeof choice.delta?.content === "string") content += choice.delta.content;
-          if (typeof choice.delta?.refusal === "string") refusal += choice.delta.refusal;
-          if (choice.finish_reason) finishReason = choice.finish_reason;
+          const failure = consumeLine(line);
+          if (failure) return finish(failure);
         }
       }
-    } catch (err) {
-      return { kind: "skipped", reason: "parse_error", detail: `Stream read failed: ${err instanceof Error ? err.message : String(err)}` };
+      // EOF need not end with a newline. Dropping this final event could hide
+      // a length finish and incorrectly accept a truncated JSON-shaped answer.
+      buffer += decoder.decode();
+      const failure = consumeLine(buffer);
+      if (failure) return finish(failure);
+    } catch {
+      return finish({ kind: "skipped", reason: "parse_error", detail: "Provider stream ended with a read failure" });
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
 
-    if (refusal) return { kind: "skipped", reason: "refusal", detail: refusal.slice(0, 300) };
+    if (hasRefusal) return finish({ kind: "skipped", reason: "refusal", detail: "Provider declined this request" });
     if (finishReason === "content_filter") {
-      return { kind: "skipped", reason: "refusal", detail: "Provider content filter declined this request" };
+      return finish({ kind: "skipped", reason: "refusal", detail: "Provider content filter declined this request" });
     }
     if (finishReason === "length") {
-      return { kind: "skipped", reason: "max_tokens", detail: "Hit the output token limit before finishing" };
+      return finish({ kind: "skipped", reason: "max_tokens", detail: "Hit the output token limit before finishing" });
+    }
+    if (finishReason !== "stop") {
+      return finish({ kind: "skipped", reason: "parse_error", detail: "Provider stream did not confirm a complete text response" });
     }
     if (!content.trim()) {
-      return { kind: "skipped", reason: "parse_error", detail: "No text content in response" };
+      return finish({ kind: "skipped", reason: "parse_error", detail: "No text content in response" });
     }
-    return { kind: "ok", text: stripJsonFences(content) };
+    return finish({ kind: "ok", text: stripJsonFences(content) });
   }
 }
 
@@ -466,18 +559,18 @@ class GoogleStructuredCaller implements StructuredLLMCaller {
   }
 }
 
-export function createStructuredCaller(auth: ProviderAuth): StructuredLLMCaller {
+export function createStructuredCaller(auth: ProviderAuth, options: StructuredCallerOptions = {}): StructuredLLMCaller {
   switch (auth.provider) {
     case "anthropic":
       return new AnthropicStructuredCaller(auth);
     case "openai":
-      return new OpenAICompatStructuredCaller(PROVIDERS.openai.baseUrl as string, auth.apiKey, "max_completion_tokens");
+      return new OpenAICompatStructuredCaller("openai", PROVIDERS.openai.baseUrl as string, auth.apiKey, "max_completion_tokens", undefined, options);
     case "xai":
-      return new OpenAICompatStructuredCaller(PROVIDERS.xai.baseUrl as string, auth.apiKey, "max_tokens");
+      return new OpenAICompatStructuredCaller("xai", PROVIDERS.xai.baseUrl as string, auth.apiKey, "max_tokens", undefined, options);
     case "deepseek":
-      return new OpenAICompatStructuredCaller(PROVIDERS.deepseek.baseUrl as string, auth.apiKey, "max_tokens");
+      return new OpenAICompatStructuredCaller("deepseek", PROVIDERS.deepseek.baseUrl as string, auth.apiKey, "max_tokens", undefined, options);
     case "zai":
-      return new OpenAICompatStructuredCaller(PROVIDERS.zai.baseUrl as string, auth.apiKey, "max_tokens", PROVIDERS.zai.maxOutputTokens);
+      return new OpenAICompatStructuredCaller("zai", PROVIDERS.zai.baseUrl as string, auth.apiKey, "max_tokens", PROVIDERS.zai.maxOutputTokens, options);
     case "kimi":
       return new AnthropicCompatStructuredCaller(PROVIDERS.kimi.baseUrl as string, auth.apiKey, PROVIDERS.kimi.maxOutputTokens);
     case "google":

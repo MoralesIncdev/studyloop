@@ -26,6 +26,7 @@
 import crypto from "node:crypto";
 import { createStructuredCaller, type ProviderAuth, type StructuredLLMCaller } from "./providers.js";
 import { z } from "zod";
+import { EXTRACTION_FIDELITY_PROMPT, SYNTHESIS_FIDELITY_PROMPT } from "./analysisFidelity.js";
 import { formatTimestamp } from "./time.js";
 import { DomainSchema, type Domain, type Lens } from "./models.js";
 import { generateAndPersistLens, listLensesOrFallback, resolveLensOrGeneric, type LensGenerationLLMClient } from "./lenses.js";
@@ -309,6 +310,25 @@ export type AnalysisEdge = z.infer<typeof AnalysisEdgeSchema>;
  * branching in files this build explicitly must not touch. `domain`/`units`/
  * `edges` are the genuinely-new v3-only fields (optional — absent on v2).
  */
+export const AnalysisCompletenessSchema = z.object({
+  status: z.enum(["complete", "partial"]),
+  plannedChunks: z.number().int().positive(),
+  successfulChunks: z.number().int().positive(),
+  skippedChunks: z.array(z.object({
+    index: z.number().int().nonnegative(),
+    startSec: z.number().finite().nonnegative(),
+    endSec: z.number().finite().nonnegative(),
+    reason: z.enum(["refusal", "max_tokens", "parse_error"]),
+  })),
+}).superRefine((value, ctx) => {
+  if (value.successfulChunks + value.skippedChunks.length !== value.plannedChunks
+    || (value.status === "partial") !== (value.skippedChunks.length > 0)
+    || new Set(value.skippedChunks.map((chunk) => chunk.index)).size !== value.skippedChunks.length
+    || value.skippedChunks.some((chunk) => chunk.index >= value.plannedChunks || chunk.endSec <= chunk.startSec)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Inconsistent analysis completeness" });
+  }
+});
+
 export const AnalysisSchema = z.object({
   generatedAt: z.string(),
   model: z.string(),
@@ -320,6 +340,8 @@ export const AnalysisSchema = z.object({
   // before this field existed — those were all real model runs (the fake
   // client didn't exist yet), so "model" is the correct historical default.
   source: AnalysisSourceSchema.default("model"),
+  /** Chunk processing only; absent on legacy results, never a factual-accuracy claim. */
+  completeness: AnalysisCompletenessSchema.optional(),
   pearls: z.array(PearlSchema),
   concepts: z.array(AnalysisConceptSchema),
   themes: z.array(AnalysisThemeSchema),
@@ -934,13 +956,15 @@ function buildChunkV3SystemPrompt(lens: Lens, slideContext?: string): string {
 
 Extract:
 - "pearls": specific, memorable insights worth remembering, each anchored to the timestamp (in seconds) where it's said. A label under 60 characters, a 1-3 sentence insight, an importance rating (3 = critical/central point, 2 = useful supporting point, 1 = minor/incidental detail), "unitLabel": the exact label of the unit below this pearl illustrates, or "" if none fits, and "enrichment": true when the insight states more than THIS segment's transcript or supplied slide text actually says, false when the insight is carried by what was said at that timestamp.
-- "units": typed knowledge units on a universal spine — each is exactly one of CLAIM (an assertion), MECHANISM (how/why something works), PROCEDURE (an ordered how-to), EXAMPLE (a concrete instance), BOUNDARY (a limit, exception, or "this doesn't apply when…"), CLUSTER (a parent concept covering 3 or more closely-related atomic facts — e.g. "side effects of metoprolol" listing bradycardia, hypotension, fatigue, etc. as separate facts), DOSAGE (a medication amount/frequency), CONTRAINDICATION (when NOT to do/give something), LAB_VALUE (a normal/abnormal test range or result), or PRIORITIZATION ("what do you do first" judgment material). Each unit has a short "label" (used to link edges/pearls to it — keep it stable and specific, not a generic phrase), a 1-2 sentence "summary", a longer markdown "body", one or more "anchors" (each an exact "quote" — one unbroken run of words copied verbatim from a single contiguous span of the transcript, never two separate spans joined together — plus its timestamp "t" in seconds, copied from the timestamp prefix of the transcript line that exact wording came from), a "confidence" 0-1 for how clearly the transcript supports this unit as extracted, an "overlay" object of domain-specific structured fields (which ones to fill in is named by the lens below — leave the rest as "" or []), "threshold": true only when this unit is a transformative/integrative/troublesome idea — one that later material genuinely depends on understanding, a concept that "unlocks" the rest of the video once grasped (most units are NOT threshold — false otherwise), "evidence": one of "transcript" (default — this unit's content came from what was actually said/shown in the video), "slides" (this unit's content came primarily from the supplementary slide-deck text below, not something actually said), or "both" — use "transcript" unless slide deck text was supplied below AND plausibly contributed to this specific unit, "enrichment": true when this unit's summary, body, or CLUSTER member bodies state more than THIS segment's transcript or supplied slide text actually says (canonical case: the speaker name-drops a term and you supply the definition), false when every claim is backed by the anchored quotes, and "members": for a CLUSTER unit ONLY, 2 to 12 objects each with its own short "label" (the specific fact, e.g. "Bradycardia"), a 1-2 sentence "body" (that fact alone, phrased so it stands on its own as a flashcard answer), and "anchorSec" (seconds — reuse this unit's own anchor time if you have nothing more precise); for every non-CLUSTER unit, "members" MUST be an empty array. IMPORTANT: whenever the transcript states 3 or more closely-related atomic facts under one shared parent concept, emit ONE CLUSTER unit with those facts as members rather than 3+ separate CLAIM units for the same facts — this is what lets a learner attest the parent concept once instead of restating every fact individually. Use individual CLAIM (or other) units as usual for anything that isn't part of such a group.
+- "units": typed knowledge units on a universal spine — each is exactly one of CLAIM (an assertion), MECHANISM (how/why something works), PROCEDURE (an ordered how-to), EXAMPLE (a concrete instance), BOUNDARY (a limit, exception, or "this doesn't apply when…"), CLUSTER (a parent concept covering 3 or more closely-related atomic facts — e.g. "side effects of metoprolol" listing bradycardia, hypotension, fatigue, etc. as separate facts), DOSAGE (a medication amount/frequency), CONTRAINDICATION (when NOT to do/give something), LAB_VALUE (a normal/abnormal test range or result), or PRIORITIZATION ("what do you do first" judgment material). Each unit has a short "label" (used to link edges/pearls to it — keep it stable and specific, not a generic phrase), a 1-2 sentence "summary", a longer markdown "body", one or more "anchors" (each an exact "quote" — one unbroken run of words copied verbatim from a single contiguous span of the transcript, never two separate spans joined together — plus its timestamp "t" in seconds, copied from the timestamp prefix of the transcript line that exact wording came from), a "confidence" 0-1 for how clearly the transcript supports this unit as extracted, an "overlay" object of domain-specific structured fields (which ones to fill in is named by the lens below — leave the rest as "" or []), "threshold": true only when this unit is a transformative/integrative/troublesome idea — one that later material genuinely depends on understanding, a concept that "unlocks" the rest of the video once grasped (most units are NOT threshold — false otherwise), "evidence": one of "transcript" (default — this unit's content came from what was actually stated in the supplied transcript), "slides" (this unit's content came primarily from the supplementary slide-deck text below, not something actually said), or "both" — use "transcript" unless slide deck text was supplied below AND plausibly contributed to this specific unit, "enrichment": true when this unit's summary, body, or CLUSTER member bodies state more than THIS segment's transcript or supplied slide text actually says (canonical case: the speaker name-drops a term and you supply the definition), false when every claim is backed by the anchored quotes, and "members": for a CLUSTER unit ONLY, 2 to 12 objects each with its own short "label" (the specific fact, e.g. "Bradycardia"), a 1-2 sentence "body" (that fact alone, phrased so it stands on its own as a flashcard answer), and "anchorSec" (seconds — reuse this unit's own anchor time if you have nothing more precise); for every non-CLUSTER unit, "members" MUST be an empty array. IMPORTANT: whenever the transcript states 3 or more closely-related atomic facts under one shared parent concept, emit ONE CLUSTER unit with those facts as members rather than 3+ separate CLAIM units for the same facts — this is what lets a learner attest the parent concept once instead of restating every fact individually. Use individual CLAIM (or other) units as usual for anything that isn't part of such a group.
 - "edges": relationships between two units you extracted THIS segment — "sourceLabel"/"targetLabel" must exactly match "label" fields above, "type" is one of REQUIRES (source requires target as a prerequisite), PART_OF (source is part of target), EXAMPLE_OF (source is an example of target), or PROCEDURE_STEP (source is the step before target in the same procedure), plus the supporting "quote" (the same one-unbroken-run rule as unit anchors above — never two separate spans joined together) and a "confidence" 0-1. Only emit edges between two units both present in this same segment's "units" list.
 
 ${lens.unitTypeEmphasis}
 ${slideContext ? `\nThe learner also attached a slide deck (PDF) alongside this video. ${slideContext}\n` : ""}
 Every summary, body, and CLUSTER member body must be grounded in what THIS segment's transcript (or the supplied slide text) actually says — never import definitions, expansions, or facts from your own outside knowledge, even when you are confident they are correct. If the speaker only name-drops a term without explaining it, record that it was mentioned rather than supplying the missing explanation yourself. If you genuinely cannot describe the unit without going past what this segment states, set "enrichment" to true on that unit instead of letting the addition read as lecture-derived — this is the fallback for when grounding truly runs out, not a licence to enrich freely.
-Every timestamp you output MUST fall within this segment's own time range — never extrapolate a timestamp from outside what you were given. An anchor or edge timestamp must be copied from the timestamp prefix of the transcript line the quote's wording was actually taken from, never estimated or inferred. If the same fact is stated more than once in this segment, the timestamp and the wording you use must both come from that SAME occurrence — never the wording of one occurrence paired with the timestamp of another. Every anchor quote and every edge quote must be one unbroken run of words copied from the transcript lines as given, never two separated spans joined together (e.g. with "..."). If the segment has little of substance, return short (or empty) arrays rather than inventing content.`;
+Every timestamp you output MUST fall within this segment's own time range — never extrapolate a timestamp from outside what you were given. An anchor or edge timestamp must be copied from the timestamp prefix of the transcript line the quote's wording was actually taken from, never estimated or inferred. If the same fact is stated more than once in this segment, the timestamp and the wording you use must both come from that SAME occurrence — never the wording of one occurrence paired with the timestamp of another. Every anchor quote and every edge quote must be one unbroken run of words copied from the transcript lines as given, never two separated spans joined together (e.g. with "..."). If the segment has little of substance, return short (or empty) arrays rather than inventing content.
+
+${EXTRACTION_FIDELITY_PROMPT}`;
 }
 
 function buildMergeV3UserPrompt(pearls: readonly ChunkPearlV3[]): string {
@@ -952,7 +976,9 @@ function buildMergeV3UserPrompt(pearls: readonly ChunkPearlV3[]): string {
 
 const MERGE_V3_SYSTEM_PROMPT = `You are merging pearls collected from multiple overlapping segments of ONE instructional video's transcript into a single coherent set. The segments overlap by design, so the same insight may appear more than once — merge/deduplicate near-identical pearls rather than listing them twice (keep the more precise or earlier timestamp, and preserve a non-empty "unitLabel" field from whichever duplicate has one, and preserve the "enrichment" flag from whichever duplicate carried it true).
 
-Re-rank "importance" (1-3) across the whole video now that you can see everything, not just what looked important within one segment. Then identify 2-6 overarching themes that span the entire video — these are unanchored, big-picture takeaways, not tied to a specific timestamp. Do not invent new pearls that aren't grounded in the input you were given; you are consolidating, not generating fresh content.`;
+Re-rank "importance" (1-3) within the collected notes. Identify 0-6 themes supported by those notes; return fewer or none when evidence is sparse. Notes may cover only part of the video. Consolidate what they establish without inventing new pearls or claims.
+
+${SYNTHESIS_FIDELITY_PROMPT}`;
 
 // --- Injectable LLM client abstraction ---------------------------------------
 
@@ -1367,7 +1393,10 @@ export type LLMClientAuth = string | ProviderAuth | null;
 
 function callerFromAuth(auth: string | ProviderAuth): StructuredLLMCaller {
   const resolved: ProviderAuth = typeof auth === "string" ? { provider: "anthropic", mode: "api-key", apiKey: auth } : auth;
-  return createStructuredCaller(resolved);
+  return createStructuredCaller(resolved, {
+    purpose: "analysis",
+    onDiagnostics: (diagnostics) => console.info("[analysis-provider]", JSON.stringify(diagnostics)),
+  });
 }
 
 /**
@@ -1984,6 +2013,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
   const collectedEdges: ChunkEdgeRaw[] = [];
   let succeeded = 0;
   const skippedDetails: string[] = [];
+  const skippedChunks: z.infer<typeof AnalysisCompletenessSchema>["skippedChunks"] = [];
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
@@ -2004,6 +2034,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     } else {
       const warning = `chunk ${i} (${formatTimestamp(chunk.startSec)}–${formatTimestamp(chunk.endSec)}) skipped: ${outcome.reason} — ${outcome.detail}`;
       skippedDetails.push(warning);
+      skippedChunks.push({ index: i, startSec: chunk.startSec, endSec: chunk.endSec, reason: outcome.reason });
       // eslint-disable-next-line no-console
       console.warn(`[analysis] ${warning}`);
     }
@@ -2080,6 +2111,7 @@ export async function runAnalysisJobV3(params: AnalysisJobParamsV3): Promise<Ana
     model: params.model,
     version: 3,
     source: params.source ?? "model",
+    completeness: { status: skippedChunks.length ? "partial" : "complete", plannedChunks: chunks.length, successfulChunks: succeeded, skippedChunks },
     domain,
     pearls: finalPearls,
     concepts: unitsToConceptsMirror(correctedUnits),

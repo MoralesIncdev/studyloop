@@ -1,6 +1,6 @@
 import path from "node:path";
 import { formatTimestamp } from "./time.js";
-import type { AnalysisConcept, AnalysisUnit, Pearl } from "./analysis.js";
+import type { Analysis, AnalysisConcept, AnalysisUnit, Pearl } from "./analysis.js";
 import { isUnitFeedable, type AttestationsFile } from "./attestation.js";
 import type { Bubble, Source } from "./models.js";
 import type { ConceptCard } from "./concepts.js";
@@ -31,6 +31,8 @@ export interface CompileInput {
    */
   analysisPearls?: readonly Pearl[];
   analysisConcepts?: readonly AnalysisConcept[];
+  /** Persisted processing status; absent on older analyses means unknown. */
+  analysisCompleteness?: Analysis["completeness"];
   /**
    * V3-B B2 "attestation + reveal-gating": when the project's analysis is
    * v3, `analysisUnits` (+ `unitAttestations`) REPLACE `analysisConcepts`
@@ -173,6 +175,10 @@ export function renderCompiledDocument(input: CompileInput): string {
     `**Source:** ${describeSource(input.source)}`,
     `**Compiled:** ${compiledAt}`,
     "",
+    ...(input.analysisCompleteness?.status === "partial" ? [
+      `> **Partial AI analysis:** ${input.analysisCompleteness.skippedChunks.length} of ${input.analysisCompleteness.plannedChunks} overlapping transcript sections could not be analyzed. Some ideas may be missing; this count does not measure lesson coverage. Available insights and your notes are included below.`,
+      "",
+    ] : []),
     "---",
     "",
     "## In my own words",

@@ -3,7 +3,7 @@
 // the future community-aggregation service the SPEC calls out, so the shape
 // here is deliberately versioned and self-contained (never the video bytes).
 import { z } from "zod";
-import { AnalysisConceptSchema, AnalysisThemeSchema, PearlSchema } from "./analysis.js";
+import { AnalysisCompletenessSchema, AnalysisConceptSchema, AnalysisThemeSchema, PearlSchema, type Analysis } from "./analysis.js";
 import type { Bubble, Project } from "./models.js";
 
 // --- Source ref (SPEC: "source ref (videoId/url or filename+duration hash — never the video bytes)") ---
@@ -82,6 +82,8 @@ export const ShareBundleSchema = z.object({
   pearls: z.array(PearlSchema),
   concepts: z.array(AnalysisConceptSchema),
   themes: z.array(AnalysisThemeSchema),
+  /** Absent on legacy bundles means unknown, never assumed complete. */
+  completeness: AnalysisCompletenessSchema.optional(),
   /**
    * V3-C C6 "Bundle narrative fields": author-editable "why this grouping"
    * text per own concept, entered in the rail right before export (SPEC:
@@ -105,6 +107,7 @@ export interface BuildShareBundleInput {
   pearls?: import("./analysis.js").Pearl[];
   concepts?: import("./analysis.js").AnalysisConcept[];
   themes?: import("./analysis.js").AnalysisTheme[];
+  completeness?: Analysis["completeness"];
   /** V3-C C6: author-entered "why this grouping" text per own concept id — see ShareBundleSchema.conceptRationales. */
   conceptRationales?: Record<string, string>;
   /** Resolves a bubble's shot (project-relative path, e.g. "shots/shot-1200.jpg") to a base64 thumbnail, or null. */
@@ -142,6 +145,7 @@ export async function buildShareBundle(input: BuildShareBundleInput): Promise<Sh
     pearls: input.pearls ?? [],
     concepts: input.concepts ?? [],
     themes: input.themes ?? [],
+    completeness: input.completeness,
     conceptRationales: Object.keys(trimmedRationales).length > 0 ? trimmedRationales : undefined,
   };
 }
