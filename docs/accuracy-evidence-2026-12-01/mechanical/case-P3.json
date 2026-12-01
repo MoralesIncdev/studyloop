@@ -1,0 +1,75 @@
+{
+  "caseId": "P3",
+  "cohort": "holdout",
+  "sourceIdSha256": "7e187f140123dbb7ca0ae69bbd1149ec47bbccf5598d07e248cc7e1e29d3f188",
+  "inputSha256": {
+    "project.json": "8633cac6a150e1b6dcac97a453671e9a0497c6b258499f981a71368adc7b2e85",
+    "captions.json": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6",
+    "analysis.json": "6ce5018a3455a1db34bdfbfdba08edc25ad0e5c8c4ed2e75bdc485540efd0337"
+  },
+  "domainSha256": "65d4b94ae5623c3ea0b24f437dcdb34f61c1f9128c38eafd002140acf4037295",
+  "slidesPresent": false,
+  "admission": {
+    "eligible": true,
+    "reasons": []
+  },
+  "mechanicalVerdict": "PASS",
+  "counts": {
+    "units": 10,
+    "unitAnchors": 20,
+    "edges": 6,
+    "pearls": 7,
+    "clusterMembers": 4,
+    "safetyTierUnits": 0
+  },
+  "anchors": {
+    "toleranceSec": 15,
+    "unitAnchorChecks": 20,
+    "edgeQuoteChecks": 6,
+    "pearlRangeChecks": 7,
+    "quoteMatches": {
+      "exact": 26,
+      "normalized": 0
+    },
+    "violations": {
+      "unit": 0,
+      "edge": 0,
+      "pearl": 0,
+      "quoteNotFound": 0,
+      "timeDrift": 0,
+      "timestampOutOfRange": 0
+    }
+  },
+  "reviewGate": {
+    "status": "PASS",
+    "untouchedCards": 0,
+    "attestedCards": 20,
+    "expectedAttestedCards": 20,
+    "dismissedCards": 0,
+    "undoneCards": 0,
+    "storedAttestationEntries": 0,
+    "observedStoredDerivedCards": 0,
+    "duplicateCardIdsByState": {
+      "untouched": 0,
+      "attested": 0,
+      "dismissed": 0,
+      "undone": 0,
+      "stored": 0
+    },
+    "scope": "pure_derivation_only_not_persisted_queue_or_learner_use"
+  },
+  "depthTierGate": {
+    "verdict": "HOLD",
+    "missingEvidence": [
+      "independent_semantic_and_safety_audit",
+      "source_fact_coverage_and_omission_audit",
+      "verified_generation_commit_provider_and_input_provenance",
+      "genuine_learner_use_and_fresh_attestation_compile_cycle",
+      "slide_provenance_and_cross_project_merge_audit"
+    ]
+  },
+  "holdoutAdmission": {
+    "eligible": true,
+    "reasons": []
+  }
+}

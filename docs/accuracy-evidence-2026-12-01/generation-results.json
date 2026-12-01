@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "applicationCommit": "a1c797149f008e075fe9132dee7006d8310cf069",
+  "provider": "zai",
+  "model": "glm-5",
+  "outputTokenCap": 32768,
+  "privateManifestHashes": {
+    "mainSha256": "f912052946088250d988b9ad95f5c195e23b91465f6570f6a657ba4878ae4ec3",
+    "alternateSha256": "1e4d1fcbb610bb299b9beb00b4b227a90b50bb6528db393cc6f980ee715017f2"
+  },
+  "privateFrozenManifestHashes": {
+    "mainSha256": "d2b4d194af0f783b8d439039b81dddea889cdf12622c32b849989bd150b692d0",
+    "alternateSha256": "0240b61290b4d14dc9b7a2ab54c365fa39167095445479947a964bada2915b41"
+  },
+  "codeHashes": {
+    "analysis": "f44d09009d82a3c348fce27c31d8cb6d955eb3708a54edb8095b2bd4fcd0e167",
+    "providers": "38a680ecb499233a00b7d66584af7b4ca55638b382f24af7ad7920c54b3ddd8e",
+    "anchorCorrection": "1059843a51d8140bed8a22cc6c7758ed8c36c5be87931b5bea2a8949c2602fad",
+    "anchorVerification": "4f043ae161710935a8ff017fbaaa8a7cfa1a1192727af4cdc9a17f9f7612ee14",
+    "rollingCaptions": "ef23b646d49235a7f5db747812d71c33aec7219752b4a606b01c982445717925"
+  },
+  "lensHashes": {
+    "biology": "f46e9ceadea0b15a38409437a807142c5d28eba6687935f0e2a8215533f714e6",
+    "clinical": "308d388f65824fa7200f8dbb94aef791a007d5f3920f832b4fdb5fb7a1aab3c4",
+    "generic": "c8229076a1d9b227f8925c8a81fd15a57a6aa05edc747dac084b9b906027f3d8",
+    "history": "cc1ca676738c7780a15c88ccac41717420bd4975bcb83f64b6444ea99b0fd720",
+    "music": "60619ad8045db536a339e3024a79b2bcf7d0dcb5acce5ec9c0eb30d2c89774cc",
+    "physical_skill": "14e3b4dae65b053a5e2f8b1d613d996bff8661113eb55fa188713acf083de26d"
+  },
+  "originalConfigUnchanged": true,
+  "originalProjectsUnchanged": true,
+  "summary": {
+    "attempted": 4,
+    "generated": 2,
+    "complete": 1,
+    "partial": 1,
+    "failed": 2,
+    "successfulDomains": [
+      "physical_skill"
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "P1",
+      "status": "analysis_failed",
+      "generationCompleteness": "failed",
+      "segmentCount": 104,
+      "transcriptEndSeconds": 308.72,
+      "inputHashes": {
+        "originalProjectSha256": "388e41704e2b2ed61ae83750b30d12ebe133882b4639c3dca61922733bb80c46",
+        "originalTranscriptSha256": "3a1d150fdbd051ef6e42396aface75e75080d7e742f1a408f631d59f7139e1ef",
+        "transcriptSha256": "f75b7f2db7476dad5f9278e1f33e4496a3ce49b601979b92708fec053f6ba945"
+      },
+      "skippedChunkCount": 1,
+      "skippedChunkReasonCounts": {
+        "max_tokens": 1
+      },
+      "failureCode": "max_tokens"
+    },
+    {
+      "caseId": "P2",
+      "status": "generated",
+      "generationCompleteness": "complete",
+      "segmentCount": 75,
+      "transcriptEndSeconds": 267.84,
+      "inputHashes": {
+        "originalProjectSha256": "edf020067b5883e0db8781f51661ea490a5b79ea0fb42d2c0590499d62291308",
+        "originalTranscriptSha256": "5e34d4e48a3b8f5984d1d23fc70273b74288a08f81e8c0ac6819e446975278ef",
+        "transcriptSha256": "909d1f64ef8fe9fbd8706e8d0f7f744c1f26b62866d14d781f5090ab32d908ef"
+      },
+      "skippedChunkCount": 0,
+      "skippedChunkReasonCounts": {},
+      "domain": "physical_skill",
+      "analysisSha256": "e09a94ad7228b9f192c1ca3fe4749ae993998510386c71f90202d68f2eea80fd",
+      "counts": {
+        "units": 7,
+        "pearls": 7,
+        "edges": 7,
+        "themes": 4,
+        "concepts": 7
+      }
+    },
+    {
+      "caseId": "P3",
+      "status": "generated",
+      "generationCompleteness": "partial",
+      "segmentCount": 121,
+      "transcriptEndSeconds": 523.6,
+      "inputHashes": {
+        "originalProjectSha256": "b184a96b3b7bc07d45bbf33ce3cc2030ccd93aa09f311b700c2e2386cc1edaa4",
+        "originalTranscriptSha256": "4b0ce899b9d96e93b08de334ea2627f6e2630dc5615ec9bd7004edbd8cf47b1a",
+        "transcriptSha256": "4acbf7a0a8e0b2a6e4b3c3dc0af9f2ad490588b5cff4aed7514cf2a89b384ba6"
+      },
+      "skippedChunkCount": 1,
+      "skippedChunkReasonCounts": {
+        "max_tokens": 1
+      },
+      "domain": "physical_skill",
+      "analysisSha256": "6ce5018a3455a1db34bdfbfdba08edc25ad0e5c8c4ed2e75bdc485540efd0337",
+      "counts": {
+        "units": 10,
+        "pearls": 7,
+        "edges": 6,
+        "themes": 4,
+        "concepts": 10
+      }
+    },
+    {
+      "caseId": "C1",
+      "status": "analysis_failed",
+      "generationCompleteness": "failed",
+      "segmentCount": 164,
+      "transcriptEndSeconds": 544.338,
+      "inputHashes": {
+        "originalProjectSha256": "41422ce5078c8b8fafca669434843678a73af517ff3a25e97011f999d58d5a41",
+        "originalTranscriptSha256": "c4646286229768321a25f8188aed97a369ba8f6c9548d41ca9629b4f642d87d7",
+        "transcriptSha256": "3458cdd315177681ff6ec63064e83a2feb3b076bf9108135b740b5300c6d4b0e"
+      },
+      "skippedChunkCount": 2,
+      "skippedChunkReasonCounts": {
+        "max_tokens": 2
+      },
+      "failureCode": "max_tokens"
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "scope": "historical_compatibility_not_fresh_generation_or_semantic_accuracy",
+  "postFixPrivateReportSha256": "c7ebdc83e61f169cc3e1cf156e4d769557872d9df129cd2e1f01c2da1eb7c001",
+  "historicalPrivateReportSha256": "47a1f3282666f532bf18f0f0d388f01fec24d3e959620ba25f835aa727bc83bd",
+  "oracleUnchanged": true,
+  "toleranceSec": 15,
+  "cases": {
+    "H2": {
+      "counts": {
+        "parsed": {
+          "totals": {
+            "checked": 51,
+            "units": 29,
+            "edges": 11,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 49,
+            "normalized": 0
+          },
+          "violations": 2
+        },
+        "deduped": {
+          "totals": {
+            "checked": 51,
+            "units": 29,
+            "edges": 11,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 49,
+            "normalized": 0
+          },
+          "violations": 2
+        },
+        "oldEffective": {
+          "totals": {
+            "checked": 51,
+            "units": 29,
+            "edges": 11,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 43,
+            "normalized": 0
+          },
+          "violations": 8
+        },
+        "patched": {
+          "totals": {
+            "checked": 51,
+            "units": 29,
+            "edges": 11,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 49,
+            "normalized": 0
+          },
+          "violations": 2
+        }
+      },
+      "patchedEqualsParsed": true,
+      "patchedReportEqualsParsed": true,
+      "originalSnapshotsUnchanged": true,
+      "beforeHashes": {
+        "analysis.json": "c3225ae91e7c0b7fb7ee086430804cfd2d8631a1abe6677dd86c3814a5ec7e0f",
+        "source-transcript.json": "03cd57e491d9623a1f67e406d41dc231f6b5b7659fcb6b27d4e8fb12a2b52221",
+        "captions.json": "933f3baf97e9fb85fa6080cd48a152f861d06ed051efa2147ba1ff3bee34b719"
+      },
+      "afterHashes": {
+        "analysis.json": "c3225ae91e7c0b7fb7ee086430804cfd2d8631a1abe6677dd86c3814a5ec7e0f",
+        "source-transcript.json": "03cd57e491d9623a1f67e406d41dc231f6b5b7659fcb6b27d4e8fb12a2b52221",
+        "captions.json": "933f3baf97e9fb85fa6080cd48a152f861d06ed051efa2147ba1ff3bee34b719"
+      }
+    },
+    "H3": {
+      "counts": {
+        "parsed": {
+          "totals": {
+            "checked": 59,
+            "units": 39,
+            "edges": 9,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 57,
+            "normalized": 2
+          },
+          "violations": 0
+        },
+        "deduped": {
+          "totals": {
+            "checked": 59,
+            "units": 39,
+            "edges": 9,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 57,
+            "normalized": 2
+          },
+          "violations": 0
+        },
+        "oldEffective": {
+          "totals": {
+            "checked": 59,
+            "units": 39,
+            "edges": 9,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 52,
+            "normalized": 2
+          },
+          "violations": 5
+        },
+        "patched": {
+          "totals": {
+            "checked": 59,
+            "units": 39,
+            "edges": 9,
+            "pearls": 11
+          },
+          "results": {
+            "exact": 57,
+            "normalized": 2
+          },
+          "violations": 0
+        }
+      },
+      "patchedEqualsParsed": true,
+      "patchedReportEqualsParsed": true,
+      "originalSnapshotsUnchanged": true,
+      "beforeHashes": {
+        "analysis.json": "f07ef21dfd33f520c6ea49393d679dd6c19e61e5a14818a188c7047f2b56e24e",
+        "source-transcript.json": "ae64c8ea78c9f8e58734ecca0f9770e254b966331b4c68dc1306586414c513ba",
+        "captions.json": "f0e415d7b45b797e91921a6b685166916b1fcb8ca2b230033143db7d75af511a"
+      },
+      "afterHashes": {
+        "analysis.json": "f07ef21dfd33f520c6ea49393d679dd6c19e61e5a14818a188c7047f2b56e24e",
+        "source-transcript.json": "ae64c8ea78c9f8e58734ecca0f9770e254b966331b4c68dc1306586414c513ba",
+        "captions.json": "f0e415d7b45b797e91921a6b685166916b1fcb8ca2b230033143db7d75af511a"
+      }
+    },
+    "H1": {
+      "analysisHash": "a27d9ce5dcd6782f05c3559f81fdfa50f96684f33688fac6245ebce065076c1d",
+      "stageCounts": {
+        "parsed": {
+          "totals": {
+            "checked": 529,
+            "units": 356,
+            "edges": 87,
+            "pearls": 86
+          },
+          "results": {
+            "exact": 496,
+            "normalized": 5
+          },
+          "violations": 28,
+          "reasons": {
+            "quote-not-found": 18,
+            "time-drift": 10
+          },
+          "kinds": {
+            "unit": 19,
+            "edge": 9
+          }
+        },
+        "deduped": {
+          "totals": {
+            "checked": 529,
+            "units": 356,
+            "edges": 87,
+            "pearls": 86
+          },
+          "results": {
+            "exact": 495,
+            "normalized": 5
+          },
+          "violations": 29,
+          "reasons": {
+            "quote-not-found": 19,
+            "time-drift": 10
+          },
+          "kinds": {
+            "unit": 19,
+            "edge": 10
+          }
+        },
+        "glossary": {
+          "totals": {
+            "checked": 529,
+            "units": 356,
+            "edges": 87,
+            "pearls": 86
+          },
+          "results": {
+            "exact": 495,
+            "normalized": 5
+          },
+          "violations": 29,
+          "reasons": {
+            "quote-not-found": 19,
+            "time-drift": 10
+          },
+          "kinds": {
+            "unit": 19,
+            "edge": 10
+          }
+        },
+        "effective": {
+          "totals": {
+            "checked": 529,
+            "units": 356,
+            "edges": 87,
+            "pearls": 86
+          },
+          "results": {
+            "exact": 495,
+            "normalized": 5
+          },
+          "violations": 29,
+          "reasons": {
+            "quote-not-found": 19,
+            "time-drift": 10
+          },
+          "kinds": {
+            "unit": 19,
+            "edge": 10
+          }
+        }
+      },
+      "driftRangeSec": [
+        15.32000000000005,
+        399.52
+      ],
+      "afterCorrector": {
+        "totals": {
+          "checked": 529,
+          "units": 356,
+          "edges": 87,
+          "pearls": 86
+        },
+        "results": {
+          "exact": 505,
+          "normalized": 5
+        },
+        "violations": 19,
+        "reasons": {
+          "quote-not-found": 19
+        },
+        "kinds": {
+          "unit": 9,
+          "edge": 10
+        }
+      },
+      "correctionCount": 10,
+      "analysisBytesUnchanged": true
+    }
+  }
+}
