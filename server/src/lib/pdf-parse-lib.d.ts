@@ -11,6 +11,8 @@
 // its `Options`/`Result` shape for the subpath import.
 declare module "pdf-parse/lib/pdf-parse.js" {
   import type PdfParseDefault from "pdf-parse";
-  const pdfParse: typeof PdfParseDefault;
+  // The underlying pdf.js accepts Uint8Array too; @types/pdf-parse narrows its
+  // public wrapper to Buffer. Keep options/results while admitting plain bytes.
+  const pdfParse: (data: Uint8Array, options?: Parameters<typeof PdfParseDefault>[1]) => ReturnType<typeof PdfParseDefault>;
   export default pdfParse;
 }

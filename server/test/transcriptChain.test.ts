@@ -1,5 +1,5 @@
 // Phase 10 "Transcript source chain" (design/EXECUTION-PLAN-post-review-v1.md).
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,6 +14,7 @@ import {
 import { pathExists, writeJsonAtomic, writeProject } from "../src/lib/store.js";
 import { writeTerms } from "../src/lib/terms.js";
 import { asrCachePath, writeAsrCache } from "../src/lib/asr.js";
+import { __setResolveYoutubeForTests } from "../src/lib/ytdlp.js";
 
 const noRoots: ResolvedRoots = { libraryRoots: [], transcriptRoots: [], conceptDocs: [] };
 
@@ -62,18 +63,23 @@ function fakeClient(opts: {
 describe("resolveEffectiveTranscript (Phase 10 chain)", () => {
   let dataDir: string;
   let libDir: string;
+  const fallback = vi.fn(async (_url: string) => ({ videoId: "aBcDeFgHiJk", title: null, captions: null as { start: number; end: number; text: string }[] | null }));
 
   beforeEach(async () => {
     dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "studyloop-chain-data-"));
     libDir = await fs.mkdtemp(path.join(os.tmpdir(), "studyloop-chain-lib-"));
     __resetYoutubeNegativeCacheForTests();
     __setInnertubeClientForTests(null);
+    fallback.mockReset();
+    fallback.mockResolvedValue({ videoId: "aBcDeFgHiJk", title: null, captions: null });
+    __setResolveYoutubeForTests(fallback);
   });
 
   afterEach(async () => {
     await fs.rm(dataDir, { recursive: true, force: true });
     await fs.rm(libDir, { recursive: true, force: true });
     __setInnertubeClientForTests(null);
+    __setResolveYoutubeForTests(null);
   });
 
   it("step 1 (pipeline) wins even when a sidecar and a derivable YouTube id are also present", async () => {
@@ -146,6 +152,7 @@ describe("resolveEffectiveTranscript (Phase 10 chain)", () => {
     expect(first.transcribable).toBe(false);
     expect(first.segments).toEqual([{ start: 0, end: 2, text: "hello from youtube" }]);
     expect(calls).toBe(1);
+    expect(fallback).not.toHaveBeenCalled();
 
     const cachePath = path.join(dataDir, "transcripts", "aBcDeFgHiJk.json");
     expect(await pathExists(cachePath)).toBe(true);
@@ -178,7 +185,7 @@ describe("resolveEffectiveTranscript (Phase 10 chain)", () => {
     expect(result.segments).toEqual([{ start: 0, end: 1, text: "hi" }]);
   });
 
-  it("caches a youtube-pull failure for the session only (never re-fetches, never persists a negative cache file)", async () => {
+  it("caches a captionless result from both providers for the session only", async () => {
     const videoPath = path.join(libDir, "20200101 - Lesson [nCaptionsHr].mp4");
     await fs.writeFile(videoPath, "fake video bytes");
     const project = baseProject({
@@ -202,6 +209,91 @@ describe("resolveEffectiveTranscript (Phase 10 chain)", () => {
     // Not re-attempted — negative cache is in-memory for the session.
     expect(calls).toBe(1);
     expect(await pathExists(path.join(dataDir, "transcripts", "nCaptionsHr.json"))).toBe(false);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers metadata-only Innertube results with yt-dlp, then reuses the disk cache", async () => {
+    const project = baseProject({
+      id: "fallback-recovery",
+      source: { type: "youtube", videoId: "aBcDeFgHiJk", url: "https://youtu.be/aBcDeFgHiJk" },
+      transcript: { type: "none" },
+    });
+    await writeProject(dataDir, project);
+    await writeTerms(dataDir, project.id, {
+      "metro pro law": { correct: "metoprolol", source: "user", createdAt: new Date().toISOString() },
+    });
+    __setInnertubeClientForTests(fakeClient({ throwOnTranscript: true }));
+    fallback.mockResolvedValue({ videoId: "aBcDeFgHiJk", title: null, captions: [
+      { start: 0, end: 2, text: "give metro pro law now" },
+      { start: 2, end: 2.01, text: "now" },
+    ] });
+
+    const first = await resolveEffectiveTranscript(dataDir, noRoots, project);
+    expect(first).toEqual({ source: "youtube", transcribable: false, segments: [
+      { start: 0, end: 2, text: "give metoprolol now" },
+    ] });
+    expect(fallback).toHaveBeenCalledWith("https://www.youtube.com/watch?v=aBcDeFgHiJk");
+    __resetYoutubeNegativeCacheForTests();
+    __setInnertubeClientForTests(fakeClient({ onGetInfo: () => { throw new Error("must use cache"); } }));
+    expect(await resolveEffectiveTranscript(dataDir, noRoots, project)).toEqual(first);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares a pending fallback between concurrent transcript readers", async () => {
+    const project = baseProject({
+      id: "fallback-concurrent",
+      source: { type: "youtube", videoId: "aBcDeFgHiJk", url: "https://youtu.be/aBcDeFgHiJk" },
+      transcript: { type: "none" },
+    });
+    await writeProject(dataDir, project);
+    __setInnertubeClientForTests(fakeClient({ segments: [] }));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    fallback.mockImplementation(async () => {
+      await gate;
+      return { videoId: "aBcDeFgHiJk", title: null, captions: [{ start: 0, end: 2, text: "recovered" }] };
+    });
+    const reads = Promise.all(Array.from({ length: 3 }, () => resolveEffectiveTranscript(dataDir, noRoots, project)));
+    try {
+      await vi.waitFor(() => expect(fallback).toHaveBeenCalledTimes(1));
+    } finally {
+      release();
+    }
+    const results = await reads;
+    for (const result of results) expect(result.segments).toEqual([{ start: 0, end: 2, text: "recovered" }]);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows retry after a fallback error and still reaches existing ASR data", async () => {
+    const videoPath = path.join(libDir, "Lesson [aBcDeFgHiJk].mp4");
+    await fs.writeFile(videoPath, "fake video bytes");
+    const project = baseProject({ id: "fallback-retry", source: { type: "local", path: videoPath }, transcript: { type: "none" } });
+    await writeProject(dataDir, project);
+    await writeAsrCache(dataDir, videoPath, [{ start: 0, end: 1, text: "local transcript" }], "command");
+    __setInnertubeClientForTests(fakeClient({ throwOnTranscript: true }));
+    fallback.mockRejectedValueOnce(new Error("yt-dlp timed out"));
+    fallback.mockResolvedValueOnce({ videoId: "aBcDeFgHiJk", title: null, captions: [{ start: 0, end: 1, text: "youtube transcript" }] });
+
+    expect((await resolveEffectiveTranscript(dataDir, noRoots, project)).source).toBe("asr");
+    expect(await pathExists(path.join(dataDir, "transcripts", "aBcDeFgHiJk.json"))).toBe(false);
+    expect((await resolveEffectiveTranscript(dataDir, noRoots, project)).segments).toEqual([{ start: 0, end: 1, text: "youtube transcript" }]);
+    expect(fallback).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps negative results scoped to the data directory and treats an empty disk cache as a miss", async () => {
+    const project = baseProject({
+      id: "fallback-cache-scope",
+      source: { type: "youtube", videoId: "aBcDeFgHiJk", url: "https://youtu.be/aBcDeFgHiJk" },
+      transcript: { type: "none" },
+    });
+    await writeProject(dataDir, project);
+    await writeProject(libDir, project);
+    __setInnertubeClientForTests(fakeClient({ segments: [] }));
+    expect((await resolveEffectiveTranscript(dataDir, noRoots, project)).source).toBeNull();
+    await writeJsonAtomic(path.join(libDir, "transcripts", "aBcDeFgHiJk.json"), { segments: [] });
+    fallback.mockResolvedValue({ videoId: "aBcDeFgHiJk", title: null, captions: [{ start: 0, end: 1, text: "available now" }] });
+    expect((await resolveEffectiveTranscript(libDir, noRoots, project)).source).toBe("youtube");
+    expect(fallback).toHaveBeenCalledTimes(2);
   });
 
   it("step 4 (Phase 11 ASR cache) resolves when nothing else in the chain matched, and applies Phase 2 terms correction", async () => {

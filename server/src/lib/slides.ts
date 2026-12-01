@@ -82,7 +82,9 @@ export class PdfParseSlideExtractor implements SlideExtractor {
   async extract(buffer: Buffer): Promise<ExtractedSlides> {
     const pages: SlidePage[] = [];
     let emptyPageCount = 0;
-    await pdfParse(buffer, {
+    // Normalize Node Buffers to plain bytes for pdf.js. Passing Buffer directly
+    // can reject valid PDFs with "bad XRef entry" on current Node runtimes.
+    await pdfParse(Uint8Array.from(buffer), {
       // Captures one page's text as its own array entry (pdf-parse's default
       // behavior only ever accumulates everything into one whole-document
       // string) — mirrors the library's own bundled `render_page` line-join

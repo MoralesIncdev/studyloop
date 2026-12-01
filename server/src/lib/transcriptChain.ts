@@ -10,7 +10,7 @@
 //      once at scan time) so a project created before this phase shipped, or
 //      before the sidecar existed on disk, picks it up on its next read
 //      rather than staying stuck at "none" forever.
-//   3. youtube: a lazy Innertube caption pull, keyed by a video id either
+//   3. youtube: a lazy Innertube caption pull with a yt-dlp fallback, keyed by a video id either
 //      already known (source.type === "youtube") or derived from a local
 //      file's yt-dlp `[<id>]` filename convention — fetched at most once per
 //      video id, ever (cached to `<dataDir>/transcripts/<videoId>.json`), and
@@ -48,6 +48,7 @@ import { readJsonIfExists, writeJsonAtomic } from "./store.js";
 import { correctTranscriptSegments } from "./terms.js";
 import { loadTranscriptFromText, type TranscriptSegment } from "./transcripts.js";
 import { resolveTranscriptPath } from "./transcriptResolve.js";
+import { resolveYoutube } from "./ytdlp.js";
 
 export type TranscriptSource = "pipeline" | "sidecar" | "youtube" | "asr";
 
@@ -101,37 +102,62 @@ async function writeCachedYoutubeTranscript(dataDir: string, videoId: string, se
 }
 
 /**
- * In-memory only ("cached-negative for the session only" — SPEC): a video id
- * that came back with no captions this process's lifetime is not retried on
+ * In-memory only ("cached-negative for the session only" — SPEC): a cache path
+ * that came back with no captions from both providers is not retried on
  * every subsequent request. Never persisted — a server restart (or the
  * video's captions genuinely appearing later) gets a fresh attempt.
  */
 const negativeYoutubeCache = new Set<string>();
+const pendingYoutubePulls = new Map<string, Promise<TranscriptSegment[] | null>>();
 
 /** Test-only: resets the in-memory negative-pull cache between test cases. */
 export function __resetYoutubeNegativeCacheForTests(): void {
   negativeYoutubeCache.clear();
+  pendingYoutubePulls.clear();
 }
 
 /**
  * Chain step 3: pulls YouTube captions for `videoId`, caching to
  * `<dataDir>/transcripts/<videoId>.json` on first success so it's never
- * re-fetched. Never throws — a network failure or a video with no caption
- * track both degrade to `null` (logged by the caller if it wants), same as
- * every other Innertube call in this codebase.
+ * re-fetched. Innertube metadata without captions falls back to the same
+ * bounded yt-dlp resolver as URL ingestion. Concurrent reads share one pull.
+ * A provider failure degrades to `null` without poisoning the negative cache;
+ * filesystem failures still surface so damaged caches aren't hidden.
  */
 async function pullYoutubeTranscript(dataDir: string, videoId: string): Promise<TranscriptSegment[] | null> {
   const cached = await readCachedYoutubeTranscript(dataDir, videoId);
-  if (cached) return cached;
-  if (negativeYoutubeCache.has(videoId)) return null;
+  if (cached?.length) return cached;
+  const cacheKey = cachedYoutubeTranscriptPath(dataDir, videoId);
+  if (negativeYoutubeCache.has(cacheKey)) return null;
+  const pending = pendingYoutubePulls.get(cacheKey);
+  if (pending) return pending;
 
-  const resolved = await resolveVideo(videoId);
-  if (!resolved.captions || resolved.captions.length === 0) {
-    negativeYoutubeCache.add(videoId);
-    return null;
+  const pull = (async () => {
+    const resolved = await resolveVideo(videoId);
+    let captions = resolved.captions;
+    if (!captions?.length) {
+      try {
+        const fallback = await resolveYoutube(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, { captionsOnly: true });
+        captions = fallback.captions ?? null;
+      } catch {
+        // A timeout/network failure isn't evidence that captions don't exist.
+        // Let the chain continue to ASR now, and allow a later read to retry.
+        return null;
+      }
+    }
+    if (!captions?.length) {
+      negativeYoutubeCache.add(cacheKey);
+      return null;
+    }
+    await writeCachedYoutubeTranscript(dataDir, videoId, captions);
+    return captions;
+  })();
+  pendingYoutubePulls.set(cacheKey, pull);
+  try {
+    return await pull;
+  } finally {
+    pendingYoutubePulls.delete(cacheKey);
   }
-  await writeCachedYoutubeTranscript(dataDir, videoId, resolved.captions);
-  return resolved.captions;
 }
 
 /** The video id this project's chain step 3 would fetch, if any. */
