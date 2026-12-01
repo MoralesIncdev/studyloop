@@ -480,6 +480,7 @@ export interface Analysis {
     plannedChunks: number;
     successfulChunks: number;
     skippedChunks: Array<{ index: number; startSec: number; endSec: number; reason: "refusal" | "max_tokens" | "parse_error" | "invalid_evidence" }>;
+    itemLosses?: Array<{ index: number; startSec: number; endSec: number; kind: "pearl"; reason: "schema_validation" | "invalid_evidence"; count: number }>;
   };
   generatedAt: string;
   model: string;

@@ -288,6 +288,26 @@ describe("renderCompiledDocument — analysis completeness", () => {
     expect(markdown).toBe(renderCompiledDocument(input));
     expect(markdown).not.toContain("AI analysis:");
   });
+
+  it("discloses omitted insights without claiming an otherwise processed section failed", () => {
+    const markdown = renderCompiledDocument({ ...input, analysisCompleteness: {
+      status: "partial", plannedChunks: 1, successfulChunks: 1, skippedChunks: [],
+      itemLosses: [{ index: 0, startSec: 0, endSec: 480, kind: "pearl", reason: "schema_validation", count: 2 }],
+    } });
+    expect(markdown).toContain("**Partial AI analysis:** 1 transcript section processed. 2 proposed insights were omitted because validation failed.");
+    expect(markdown).not.toContain("could not be analyzed");
+    expect(markdown).toContain("My own captured note.");
+    expect(markdown).toContain("Available insight");
+  });
+
+  it("reports both unprocessed sections and omitted insights", () => {
+    const markdown = renderCompiledDocument({ ...input, analysisCompleteness: {
+      status: "partial", plannedChunks: 2, successfulChunks: 1,
+      skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }],
+      itemLosses: [{ index: 0, startSec: 0, endSec: 480, kind: "pearl", reason: "invalid_evidence", count: 1 }],
+    } });
+    expect(markdown).toContain("1 of 2 overlapping transcript sections could not be analyzed. 1 proposed insight was omitted because validation failed.");
+  });
 });
 
 describe("renderCompiledDocument — V3-B B2 attested vs 'Not yet reviewed' units", () => {

@@ -671,11 +671,14 @@ review-loop; do NOT touch search/share/heatmap/up-next (V3-C owns those).*
   as titles only.
 
 ## B3. Study Path rail tab
-- New rail section "Path": topological order over REQUIRES/PROCEDURE_STEP
-  edges (fallback: anchor time order). Each step: unit label + type badge +
+- Rail section "Path": source chronology by anchor time. Each step: unit label + type badge +
   mm:ss chip (seek) + its generation slot (one-line input per B2) + attest
-  check. Progress line "n/m attested". No graph visualization.
-- Low-confidence (<0.6) edges do not affect ordering (time order wins).
+  check. Progress line "Source order · n/m attested". No graph visualization.
+- Accuracy correction (2026-12-01): model-proposed REQUIRES/PROCEDURE_STEP
+  edges remain stored proposals and do not reorder the learner path, regardless
+  of confidence or quote occurrence. Unit attestation does not confirm an edge.
+  A future prerequisite-order feature requires separate learner-owned relation
+  confirmation; the current application has no such confirmation record.
 
 ## B4. Review-loop upgrades
 - **Card transformation:** when analysis v3 + API key present, bubble cards

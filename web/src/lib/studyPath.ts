@@ -1,11 +1,11 @@
-// V3-B B3 "Study Path rail tab" (SPEC): "topological order over
-// REQUIRES/PROCEDURE_STEP edges (fallback: anchor time order)... Low-
-// confidence (<0.6) edges do not affect ordering (time order wins)." Pure —
-// no store/React dependency — so it's directly unit-testable, matching this
-// codebase's web/src/lib/*.ts convention (conceptChips.ts, heatmap.ts).
+// Study Path follows source chronology. Extracted relations remain proposals:
+// confidence and quote occurrence do not establish a learning prerequisite.
+// The legacy graph utility remains exported for compatibility, but the actual
+// learner path does not use it. Pure — no store/React dependency.
 import type { AnalysisEdge, AnalysisUnit } from "./types";
+import { orderUnitsForDocument } from "./documentOrder";
 
-/** SPEC B3: edges below this confidence are excluded from ordering entirely — time order wins for those units regardless of what the edge claimed. */
+/** Legacy graph utility threshold, not authorization to reorder the learner path. */
 export const PATH_EDGE_CONFIDENCE_THRESHOLD = 0.6;
 
 /** A unit's own first anchor time (fallback ordering key, and the tie-breaker within Kahn's algorithm — see topoSortUnits). */
@@ -15,7 +15,8 @@ function firstAnchorTime(unit: AnalysisUnit): number {
 }
 
 /**
- * Orders units for the Study Path rail. Only REQUIRES/PROCEDURE_STEP edges
+ * Legacy graph-ordering utility, not used by the learner's Study Path.
+ * Only REQUIRES/PROCEDURE_STEP edges
  * at or above `PATH_EDGE_CONFIDENCE_THRESHOLD` participate (SPEC: an edge
  * "requires" its source to come after its target — i.e. target is the
  * prerequisite, source depends on it; PROCEDURE_STEP is source-before-target
@@ -92,8 +93,8 @@ export type StudyPathStep =
   | { kind: "reinforce"; id: string; afterUnit: AnalysisUnit };
 
 /**
- * Wraps `topoSortUnits`' ordering with SPEC D2's REINFORCE insertions: for
- * every threshold-flagged unit at position `i` in the topo-sorted sequence,
+ * Wraps source chronology with SPEC D2's REINFORCE insertions: for
+ * every threshold-flagged unit at position `i` in the time-ordered sequence,
  * a synthetic "repeat slot" step is inserted at position `i + 2` (clamped to
  * the end of the path for a threshold unit near the tail). Insertions are
  * computed against the ORIGINAL (pre-insertion) indices and applied from the
@@ -101,9 +102,14 @@ export type StudyPathStep =
  * a later one's already-resolved position — standard "insert-many by
  * descending index" technique, and the only way multiple insertions compose
  * correctly without re-deriving positions after each splice.
+ *
+ * The optional second argument preserves older callers, but model-proposed
+ * edges never affect this order. Unit attestation does not confirm an edge;
+ * this application has no learner relationship-confirmation record yet.
+ * Neither source arrays nor stored relation proposals are modified.
  */
-export function buildStudyPathSteps(units: readonly AnalysisUnit[], edges: readonly AnalysisEdge[]): StudyPathStep[] {
-  const ordered = topoSortUnits(units, edges);
+export function buildStudyPathSteps(units: readonly AnalysisUnit[], _proposedEdges?: readonly AnalysisEdge[]): StudyPathStep[] {
+  const ordered = orderUnitsForDocument(units);
   const steps: StudyPathStep[] = ordered.map((unit) => ({ kind: "unit", unit }));
 
   const insertions = ordered

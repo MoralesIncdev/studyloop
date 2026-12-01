@@ -51,12 +51,12 @@ describe("saved analysis recovery", () => {
     expect(useStudyLoopStore.getState().analysis).toEqual(complete);
   });
 
-  it("announces partial processing rather than complete analysis", async () => {
+  it.each([partial, { ...partial, completeness: { status: "partial", plannedChunks: 1, successfulChunks: 1, skippedChunks: [], itemLosses: [{ index: 0, startSec: 0, endSec: 480, kind: "pearl", reason: "schema_validation", count: 2 }] } } satisfies Analysis])("announces partial processing or validation rather than complete analysis", async (saved) => {
     useStudyLoopStore.setState({ currentProject: project });
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/analyze/status")) return json({ state: "done" });
-      if (url.endsWith("/analysis")) return json(partial);
+      if (url.endsWith("/analysis")) return json(saved);
       return fallback(url);
     }));
     useStudyLoopStore.getState().pollAnalyzeStatus(project.id);

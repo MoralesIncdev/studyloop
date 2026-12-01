@@ -4,11 +4,13 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Analysis, AnalysisLLMClientV3, ChunkV3Result } from "../src/lib/analysis.js";
+import type { StructuredLLMCaller } from "../src/lib/providers.js";
 
 // Exercise the production route and job against disposable files. Only the
 // existing model-client injection seam is replaced; no provider call is made.
 let analysisModule: typeof import("../src/lib/analysis.js");
 let routeModule: typeof import("../src/routes/analyze.js");
+let shareRoutes: typeof import("../src/routes/share.js")["shareRoutes"];
 let configRoot: string;
 let dataRoot: string;
 let app: FastifyInstance;
@@ -56,6 +58,7 @@ beforeAll(async () => {
   // Config captures its root at import time, so imports follow isolation setup.
   analysisModule = await import("../src/lib/analysis.js");
   routeModule = await import("../src/routes/analyze.js");
+  ({ shareRoutes } = await import("../src/routes/share.js"));
 });
 
 afterAll(async () => {
@@ -70,6 +73,7 @@ afterAll(async () => {
 beforeEach(async () => {
   routeModule.analysisJobs.resetForTests(PROJECT_ID);
   const projectDir = path.join(dataRoot, "projects", PROJECT_ID);
+  await fs.rm(projectDir, { recursive: true, force: true });
   await fs.mkdir(projectDir, { recursive: true });
   const captionsPath = path.join(projectDir, "captions.json");
   await fs.writeFile(captionsPath, JSON.stringify({ segments: [{ start: 10, end: 15, text: "Synthetic evidence." }] }));
@@ -82,7 +86,112 @@ beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   app = Fastify();
   await app.register(routeModule.analyzeRoutes);
+  await app.register(shareRoutes);
   await app.ready();
+});
+
+describe("native analysis item-loss persistence", () => {
+  const wireUnit = {
+    type: "CLAIM", label: unitLabel, summary: "Synthetic evidence.", body: "Synthetic evidence.",
+    anchors: [{ t: 10, quote: "Synthetic evidence." }], confidence: 0.9,
+    overlay: {}, threshold: false, members: [], evidence: "transcript", enrichment: false,
+  };
+  const wirePearl = {
+    segmentId: 0, quote: "Synthetic evidence.", label: "Retained synthetic pearl", insight: "Synthetic evidence.",
+    importance: 2, unitLabel, enrichment: false,
+  };
+
+  function nativeClient(units: unknown[], pearls: unknown[], retainedPearls: number) {
+    const responses = [
+      { domain: "generic", noneFit: false, subject: "" },
+      { units, pearls, edges: [] },
+      { selections: Array.from({ length: retainedPearls }, (_, index) => ({ id: `pearl-${index}`, importance: 2 })), themes: [] },
+    ];
+    let calls = 0;
+    const caller: StructuredLLMCaller = { call: async () => {
+      const response = responses[calls++];
+      if (response === undefined) throw new Error("Unexpected extra synthetic model call");
+      return { kind: "ok", text: JSON.stringify(response) };
+    } };
+    analysisModule.__setAnalysisClientV3ForTests(new analysisModule.LLMAnalysisClient(caller));
+    return () => calls;
+  }
+
+  it("persists only valid native items and carries both loss reasons through API, share export, import, and overlays", async () => {
+    const calls = nativeClient([wireUnit], [
+      wirePearl,
+      { ...wirePearl, insight: undefined },
+      { ...wirePearl, segmentId: 7 },
+    ], 1);
+    await rerun("done");
+    expect(calls()).toBe(3);
+    const bytes = await fs.readFile(analysisPath, "utf8");
+    const saved = JSON.parse(bytes) as Analysis;
+    expect(saved.completeness).toMatchObject({ status: "partial", plannedChunks: 1, successfulChunks: 1, skippedChunks: [] });
+    expect(saved.completeness?.itemLosses).toHaveLength(2);
+    expect(saved.completeness?.itemLosses).toEqual(expect.arrayContaining([
+      { index: 0, startSec: 0, endSec: 15, kind: "pearl", reason: "schema_validation", count: 1 },
+      { index: 0, startSec: 0, endSec: 15, kind: "pearl", reason: "invalid_evidence", count: 1 },
+    ]));
+    expect(saved.units).toHaveLength(1);
+    expect(saved.units?.[0]).toMatchObject({ label: unitLabel, anchors: wireUnit.anchors });
+    expect(saved.pearls).toEqual([{
+      t: 10, label: wirePearl.label, insight: wirePearl.insight, importance: 2,
+      unitId: saved.units?.[0].id, sourceAnchor: { segmentId: 0, quote: wirePearl.quote },
+    }]);
+    const response = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/analysis` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(saved);
+
+    const exported = await app.inject({ method: "POST", url: `/api/projects/${PROJECT_ID}/export-analysis` });
+    expect(exported.statusCode).toBe(200);
+    const body = exported.json<{ path: string; bundle: { completeness: Analysis["completeness"]; pearls: Analysis["pearls"] } }>();
+    expect(body.bundle.completeness).toEqual(saved.completeness);
+    expect(body.bundle.pearls).toEqual(saved.pearls);
+    expect(JSON.parse(await fs.readFile(body.path, "utf8"))).toMatchObject({ completeness: saved.completeness, pearls: saved.pearls });
+    const imported = await app.inject({ method: "POST", url: `/api/projects/${PROJECT_ID}/import-analysis`, payload: { path: body.path } });
+    expect(imported.statusCode).toBe(201);
+    expect(imported.json().bundle.completeness).toEqual(saved.completeness);
+    const overlays = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/overlays` });
+    expect(overlays.statusCode).toBe(200);
+    expect(overlays.json().overlays).toHaveLength(1);
+    expect(overlays.json().overlays[0].bundle.completeness).toEqual(saved.completeness);
+    expect(overlays.json().overlays[0].bundle.pearls).toEqual(saved.pearls);
+    expect(await fs.readFile(analysisPath, "utf8")).toBe(bytes);
+  });
+
+  it("retains valid units when every pearl fails validation, marking a successful chunk partial", async () => {
+    nativeClient([wireUnit], [{ ...wirePearl, insight: undefined }], 0);
+    await rerun("done");
+    const saved = JSON.parse(await fs.readFile(analysisPath, "utf8")) as Analysis;
+    expect(saved.units).toHaveLength(1);
+    expect(saved.pearls).toEqual([]);
+    expect(saved.completeness).toEqual({
+      status: "partial", plannedChunks: 1, successfulChunks: 1, skippedChunks: [],
+      itemLosses: [{ index: 0, startSec: 0, endSec: 15, kind: "pearl", reason: "schema_validation", count: 1 }],
+    });
+  });
+
+  it("preserves the previous analysis when no valid native units or pearls remain", async () => {
+    nativeClient([], [{ ...wirePearl, insight: undefined }], 0);
+    const status = await rerun("error");
+    expect(status.message).not.toMatch(/Synthetic|Retained/);
+    expect(await fs.readFile(analysisPath, "utf8")).toBe(priorBytes);
+    const response = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/analysis` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(priorAnalysis);
+  });
+
+  it("still rejects an invalid retained unit quotation after dropping a malformed pearl", async () => {
+    nativeClient([{ ...wireUnit, anchors: [{ t: 10, quote: "An absent synthetic quotation." }] }], [{ ...wirePearl, insight: undefined }], 0);
+    const status = await rerun("error");
+    expect(status.message).toContain("quoteNotFound=1");
+    expect(status.message).not.toMatch(/Synthetic|quotation/);
+    expect(await fs.readFile(analysisPath, "utf8")).toBe(priorBytes);
+    const response = await app.inject({ method: "GET", url: `/api/projects/${PROJECT_ID}/analysis` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(priorAnalysis);
+  });
 });
 
 afterEach(async () => {

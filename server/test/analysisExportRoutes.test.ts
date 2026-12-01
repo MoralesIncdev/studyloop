@@ -18,6 +18,13 @@ const partial: NonNullable<Analysis["completeness"]> = {
   status: "partial", plannedChunks: 3, successfulChunks: 2,
   skippedChunks: [{ index: 1, startSec: 420, endSec: 900, reason: "max_tokens" }],
 };
+const itemPartial: NonNullable<Analysis["completeness"]> = {
+  status: "partial", plannedChunks: 2, successfulChunks: 2, skippedChunks: [],
+  itemLosses: [
+    { index: 0, startSec: 0, endSec: 480, kind: "pearl", reason: "schema_validation", count: 2 },
+    { index: 1, startSec: 420, endSec: 600, kind: "pearl", reason: "invalid_evidence", count: 1 },
+  ],
+};
 
 beforeAll(async () => {
   configRoot = await fs.mkdtemp(path.join(os.tmpdir(), "studyloop-export-config-"));
@@ -105,6 +112,7 @@ describe("analysis completeness in exported artifacts", () => {
     undefined,
     { status: "complete", plannedChunks: 3, successfulChunks: 3, skippedChunks: [] },
     partial,
+    itemPartial,
   ])("preserves completeness through saved share export, import, and overlay listing", async (completeness) => {
     await seed(completeness);
     const exported = await app.inject({ method: "POST", url: `/api/projects/${PROJECT_ID}/export-analysis` });

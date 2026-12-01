@@ -124,11 +124,42 @@ function stepIds(steps: StudyPathStep[]): string[] {
 }
 
 describe("buildStudyPathSteps — no threshold units", () => {
-  it("is identical to topoSortUnits' order, wrapped as unit steps, when nothing is threshold-flagged", () => {
+  it("uses source chronology, wrapped as unit steps, when nothing is threshold-flagged", () => {
     const units = [unit("a", 10), unit("b", 20), unit("c", 30)];
     const steps = buildStudyPathSteps(units, []);
     expect(steps.every((s) => s.kind === "unit")).toBe(true);
     expect(stepIds(steps)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("buildStudyPathSteps — proposed relationships cannot establish prerequisites", () => {
+  it.each(["REQUIRES", "PROCEDURE_STEP"] as const)("ignores a confidence-1 %s proposal that contradicts source chronology", type => {
+    const units = [unit("later", 90), unit("first", 10)];
+    const proposal = type === "REQUIRES" ? edge("first", "later", type, 1) : edge("later", "first", type, 1);
+    expect(stepIds(buildStudyPathSteps(units, [proposal]))).toEqual(["first", "later"]);
+  });
+
+  it("preserves source arrays and all proposed edges while ignoring cyclic, unknown-endpoint, and other relation types", () => {
+    const units = [unit("late", 50), unit("early", 5), unit("middle", 20)];
+    const edges = [edge("early", "late", "REQUIRES", 1), edge("late", "early", "REQUIRES", 1),
+      edge("ghost", "middle", "PROCEDURE_STEP", 1), edge("middle", "early", "PART_OF", 1), edge("early", "late", "EXAMPLE_OF", 1)];
+    const originalUnits = structuredClone(units);
+    const originalEdges = structuredClone(edges);
+    const steps = buildStudyPathSteps(units, edges);
+    expect(stepIds(steps)).toEqual(["early", "middle", "late"]);
+    expect(units).toEqual(originalUnits);
+    expect(edges).toEqual(originalEdges);
+    expect(steps.every(step => step.kind === "unit" && units.includes(step.unit))).toBe(true);
+  });
+
+  it("uses earliest anchors, breaks equal times by label, and leaves unanchored units last", () => {
+    const units = [unit("unanchored", 0, { anchors: [] }), unit("z", 10), unit("a", 50, { anchors: [{ t: 50, quote: "later" }, { t: 10, quote: "first" }] })];
+    expect(stepIds(buildStudyPathSteps(units))).toEqual(["a", "z", "unanchored"]);
+  });
+
+  it("supports the production call without any relationship input and an empty lesson", () => {
+    expect(buildStudyPathSteps([])).toEqual([]);
+    expect(stepIds(buildStudyPathSteps([unit("later", 20), unit("first", 5)]))).toEqual(["first", "later"]);
   });
 });
 
@@ -176,11 +207,10 @@ describe("buildStudyPathSteps — REINFORCE insertion", () => {
     expect(unitSteps.map((s) => s.unit.id).sort()).toEqual(["a", "b", "c", "d", "e"]);
   });
 
-  it("composes with edge-based ordering (REINFORCE follows the topo-sorted position, not raw input order)", () => {
-    // b REQUIRES a -> topo order is [a, b]; a is threshold -> reinforce:a lands 2 after (clamped to end).
-    const units = [unit("b", 999, { threshold: false }), unit("a", 1, { threshold: true })];
-    const edges = [edge("b", "a", "REQUIRES")];
+  it("places REINFORCE from source chronology even when a proposed prerequisite would move the threshold unit", () => {
+    const units = [unit("late", 90), unit("first", 10, { threshold: true }), unit("middle", 20), unit("next", 30)];
+    const edges = [edge("first", "late", "REQUIRES", 1)];
     const steps = buildStudyPathSteps(units, edges);
-    expect(stepIds(steps)).toEqual(["a", "b", "reinforce:a"]);
+    expect(stepIds(steps)).toEqual(["first", "middle", "reinforce:first", "next", "late"]);
   });
 });

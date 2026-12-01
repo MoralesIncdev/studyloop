@@ -115,7 +115,7 @@ describe("opt-in failed visible response capture", () => {
     expect(await captureFailedVisibleResponse(captureInput({ jsonSchema: cyclic }))).toBe("disabled");
   });
 
-  it.each(["json_syntax", "schema_validation"] as const)("captures exact parser input for %s with only allowlisted metadata", async (failureKind) => {
+  it.each(["json_syntax", "schema_validation", "invalid_evidence"] as const)("captures exact parser input for %s with only allowlisted metadata", async (failureKind) => {
     const input = {
       ...captureInput({ failureKind }),
       prompt: "PROMPT_SENTINEL", authorization: "AUTH_SENTINEL", reasoning: "REASONING_SENTINEL", rawError: "ERROR_SENTINEL",
